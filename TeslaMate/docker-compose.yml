@@ -34,7 +34,7 @@ services:
 
   # https://github.com/teslamate-org/teslamate/releases/tag/v2.0.0
   database:
-    image: postgres:17
+    image: postgres:18-trixie
     restart: always
     environment:
       - TZ=Asia/Taipei
@@ -42,7 +42,7 @@ services:
       - POSTGRES_PASSWORD=${DF_PASSWORD} # my own password
       - POSTGRES_DB=teslamate
     volumes:
-      - teslamate-db:/var/lib/postgresql/data
+      - teslamate-db:/var/lib/postgresql
 
   grafana:
     image: teslamate/grafana:latest
