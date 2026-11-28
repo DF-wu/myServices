@@ -140,3 +140,5 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # 6. 共用tmp資料夾
+      - /mnt/mydata/tmp:/nas-tmp
