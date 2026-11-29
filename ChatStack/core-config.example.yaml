@@ -1,4 +1,3 @@
-# yaml-language-server: $schema=./.schemas/core-config.schema.json
 # Stock v3 starter. See lilac/README.md before adapting a private per-instance copy.
 # Not mounted by Compose. Replace synthetic URL/model IDs before use.
 # apiKeyEnv names a CONTAINER variable, never a Portainer instance input or key value.

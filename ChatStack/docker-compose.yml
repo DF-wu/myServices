@@ -907,7 +907,7 @@ services:
       - LILAC_NATIVE_LOCAL_PASSWORD_HASH=${LILAC_NATIVE_LOCAL_PASSWORD_HASH}
       - LILAC_NATIVE_SESSION_SECRET=${LILAC_NATIVE_SESSION_SECRET}
       # Currently overridden by the later generic duplicate. See lilac/discord-mirror.md.
-      # A separately authorized fix must retain this expression and its unset-only fallback.
+      # Correct the mapping by removing the later duplicate and retaining this unset-only fallback.
       - LILAC_NATIVE_DISCORD_WEBHOOK_URL=${LILAC_CATALINA_NATIVE_DISCORD_WEBHOOK_URL-${LILAC_NATIVE_DISCORD_WEBHOOK_URL:-}}
 
       # smart-search runtime config (shared env names; values injected by host env)
@@ -981,8 +981,8 @@ services:
       - LILAC_LLM_WIRE_DEBUG_MAX_EVENTS=400
 
       # Native conversation mirror. The duplicate below wins over the earlier Catalina mapping.
-      # Preserve behavior here. Separately authorize removing ONLY this later duplicate.
-      # Keep the earlier instance expression/fallback. See lilac/discord-mirror.md.
+      # To correct the mapping, remove this later entry and keep the earlier instance fallback.
+      # Both entries remain active in this PR. See lilac/discord-mirror.md.
       - LILAC_NATIVE_DISCORD_WEBHOOK_URL=${LILAC_NATIVE_DISCORD_WEBHOOK_URL}
       - LILAC_NATIVE_DISCORD_ROUTING=${LILAC_NATIVE_DISCORD_ROUTING}
 
