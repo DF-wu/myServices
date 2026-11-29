@@ -3,6 +3,9 @@ Personal Home Lab Services Configuration 👊😎💥
 
 Read the [deployment principles](AGENTS.md) before changing deployments.
 
+ChatStack: [Lilac / Catalina and Claudia guide](ChatStack/lilac/README.md)
+(v3 configuration, Portainer mappings, upgrades and Discord mirroring).
+
 Master branch is development branch = production environment (YOLO)
 
 ## Setup Notes
