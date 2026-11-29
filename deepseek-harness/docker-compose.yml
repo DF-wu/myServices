@@ -24,8 +24,7 @@
 #   Pull and redeploy 時要打開「Re-pull image and redeploy」才會真的拉到新版；
 #   遇到新版出問題，把 DSH_IMAGE_TAG 改成上一個工程版本 tag（例如 0.2.8-market）即可回退。
 #   內建 DSH 版本 tag 會被後續 build 覆寫，不能當回退點。
-#   DSH 核心另外可在 Admin 內線上切換，切換歸檔存在 snapshots 卷
-#   （在這台 all_squash NFS 上歸檔會失敗，見 README「已知限制」）。
+#   The Admin can switch DSH core versions. Archives live under snapshots/versions on the local volume.
 # - AUTH_TOKEN 預設留空：首次造訪會進 `/setup` 初始化口令，口令以 0600 存進 dsh 資料卷，
 #   所以祕密不會進 git，也不必放進 Portainer environment。
 # - 桌面設定的 env 只是「初始預設值」：第一次啟動就寫進 /root/.dsh/gateway.config.json，之後以 Admin 為準。
@@ -120,25 +119,35 @@ services:
       - SETGID
       - KILL
     # 3) 【選用】以非 root 執行（更徹底）：打開下面這行，environment 的 DSH_HOME 改成 /home/dsh，
-    #    volumes 的容器端改成 /home/dsh/.dsh 等路徑，host 目錄先 chown 1001:1001；此時可刪掉上面的 cap_add。
-    #    注意：/mnt/appdata 是 all_squash 的 NFS，chown 會被拒絕，在這台主機上無法照此啟用。
+    #    Update the mount targets for /home/dsh and set the volume subdirectories to UID/GID 1001:1001.
+    #    The cap_add list can then be removed.
     # user: "1001:1001"
     volumes:
-      # 1. DSH 系統與設定目錄（插件、預設、設定檔、會話歷史、訪問口令、session secret、gateway.config.json）
-      - ${DSH_APPDATA_DIR:-/mnt/appdata/deepseek-harness}/dsh:/root/.dsh
-      # 2. DSH 設定快照與備份歸檔（內含 versions/ 核心版本歸檔；這台 NFS 上歸檔會失敗，見 README「已知限制」）
-      - ${DSH_APPDATA_DIR:-/mnt/appdata/deepseek-harness}/snapshots:/root/.dsh-snapshots
-      # 3. 獨立專案工作區（AI 產生的專案程式碼、文件，與 DSH 系統目錄隔離）
-      - ${DSH_APPDATA_DIR:-/mnt/appdata/deepseek-harness}/workspace:/workspace
-      # 4. Chromium 使用者資料（持久化容器內瀏覽器的登入狀態與 cookies）
-      - ${DSH_APPDATA_DIR:-/mnt/appdata/deepseek-harness}/browser:/root/.config/chromium
-      # 5. 共用 skills：DSH 原生掃描 ~/.agents/skills；只讀取 skills，不掛載整個 host 家目錄。
-      #    來源由 axolotl 的 skills CLI 統一管理；缺目錄時直接報錯，避免自動建立空目錄。
-      - type: bind
-        source: ${DSH_SKILLS_DIR:-/home/df/.agents/skills}
+      # Create or migrate these subdirectories before the first start.
+      - type: volume
+        source: dsh-data
+        target: /root/.dsh
+        volume: { subpath: dsh, nocopy: true }
+      - type: volume
+        source: dsh-data
+        target: /root/.dsh-snapshots
+        volume: { subpath: snapshots, nocopy: true }
+      - type: volume
+        source: dsh-data
+        target: /workspace
+        volume: { subpath: workspace, nocopy: true }
+      - type: volume
+        source: dsh-data
+        target: /root/.config/chromium
+        volume: { subpath: browser, nocopy: true }
+      - type: volume
+        source: dsh-data
         target: /root/.agents/skills
         read_only: true
-        bind:
-          create_host_path: false
-      # 6. 共用tmp資料夾
+        volume: { subpath: skills, nocopy: true }
+      # Shared NAS scratch directory.
       - /mnt/mydata/tmp:/nas-tmp
+
+volumes:
+  dsh-data:
+    name: deepseek-harness-data
