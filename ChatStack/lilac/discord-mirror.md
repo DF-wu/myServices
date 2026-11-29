@@ -33,24 +33,26 @@ effective mirror is off even when its instance input has a value. Do not rely on
 an instance-specific Catalina override or empty disable override until corrected.
 Both entries remain active in this documentation refresh, preserving runtime behavior.
 
-## Separately authorized correction
+## Correcting the duplicate
 
-In a separate behavior-changing recipe update, remove only the **later generic
-duplicate** and retain the earlier instance-specific expression and fallback.
-Render unset, empty and distinct inputs before approval. An unset Catalina input
+To correct the mapping, remove only the **later generic duplicate** and retain
+the earlier instance-specific expression and fallback. This PR keeps both entries.
+Render unset, empty and distinct inputs when making that change. An unset Catalina input
 falls back to the generic value, an explicitly empty input disables mirroring,
 and a nonempty input selects its own destination. Claudia must retain its single
 instance-only mapping and remain off when unset. Review Portainer Environment
 privately before merge. The correction can change Catalina's destination or activate
-recording on the next authorized recreation.
+recording on the next container recreation.
 
 ## Activation and verification
 
-Check the Git-backed stack's configured update policy and polling interval before
-any merge. Changed Environment values require recreation
-of the affected container through Portainer under owner authorization. A plain
-restart does not refresh Compose environment values. No new webhook, activation,
-restart or duplicate correction is performed by this documentation PR.
+Merging this PR updates documentation and recipe comments while preserving all
+service settings and both webhook entries. Git-backed stacks may apply master
+updates automatically. Check the configured update policy before merging.
+
+The owner manages image rollout. Changed Environment values require recreation
+of the affected container through Portainer. A plain restart reuses the existing
+container environment. Git synchronization and image pulls are distinct operations.
 
 Core activates recording on startup for a valid runtime webhook. Unset/empty disables
 it. The mirror records eligible new native user-visible text and ready attachments,
@@ -60,7 +62,7 @@ with no history backfill, durable outbox or restart replay. Optional
 `native-surface.db`, but does not make message delivery durable. The recipe forwards
 that routing input to Catalina only.
 
-During an authorized test, verify a new native message reaches only the intended
+When testing the mirror, verify a new native message reaches only the intended
 destination and the other instance remains isolated. Do not expose webhook URLs,
 message contents or private IDs in reports. For uncertain child creation, use the
 fork's targeted reconciliation procedure and preserve unrelated routing records. See the
