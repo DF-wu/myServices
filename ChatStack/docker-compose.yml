@@ -856,7 +856,7 @@ services:
   # =============================================================================
   # Lilac / Catalina Mono - Discord AI Agent Runtime (js-llmcord successor)
   # repo: https://github.com/DF-wu/catalina-mono
-  # ChatStack runbook: lilac/README.md (configuration, mapping, upgrades, Discord mirror).
+  # See lilac/README.md for configuration, mappings, upgrades and Discord mirroring.
   # doc: https://github.com/stanley2058/lilac-mono/blob/main/PROJECT.md
   # GHCR catalina/latest and claudia images use /home/Catalina and /home/Claudia, not upstream /home/lilac.
   # Runtime state now lives under /data, including XDG config, git config, gpg, and bun/npm state.
@@ -885,9 +885,9 @@ services:
       - GITHUB_WEBHOOK_PORT=${GITHUB_WEBHOOK_PORT:-8787}
       - GITHUB_WEBHOOK_PATH=${GITHUB_WEBHOOK_PATH:-/github/webhook}
       # Provider: OpenAI / OpenAI-compatible / Anthropic-compatible
-      # Portainer instance inputs become unsuffixed container keys; apiKeyEnv names the latter.
-      # V3 named URLs live in core-config.yaml; legacy IDs still use the env base URL below.
-      # Keep that URL for embeddings, generate.image and Anthropic too; see lilac/README.md.
+      # Portainer instance inputs become unsuffixed container keys. apiKeyEnv names the latter.
+      # V3 named URLs live in core-config.yaml. Legacy IDs use the env base URL below.
+      # Keep that URL for embeddings, generate.image and Anthropic too. See lilac/README.md.
       - OPENAI_BASE_URL=${OPENAI_BASE_URL}
       - OPENAI_API_KEY=${OPENAI_API_KEY_CATALINA}
       - OPENAI_COMPATIBLE_BASE_URL=${OPENAI_COMPATIBLE_BASE_URL}
@@ -906,7 +906,7 @@ services:
       - LILAC_NATIVE_LOCAL_USERNAME=${LILAC_NATIVE_LOCAL_USERNAME}
       - LILAC_NATIVE_LOCAL_PASSWORD_HASH=${LILAC_NATIVE_LOCAL_PASSWORD_HASH}
       - LILAC_NATIVE_SESSION_SECRET=${LILAC_NATIVE_SESSION_SECRET}
-      # Currently overridden by the later generic duplicate; see lilac/discord-mirror.md.
+      # Currently overridden by the later generic duplicate. See lilac/discord-mirror.md.
       # A separately authorized fix must retain this expression and its unset-only fallback.
       - LILAC_NATIVE_DISCORD_WEBHOOK_URL=${LILAC_CATALINA_NATIVE_DISCORD_WEBHOOK_URL-${LILAC_NATIVE_DISCORD_WEBHOOK_URL:-}}
 
@@ -980,9 +980,9 @@ services:
       - LILAC_LLM_WIRE_DEBUG_MAX_BODY_BYTES=65536
       - LILAC_LLM_WIRE_DEBUG_MAX_EVENTS=400
 
-      # Native conversation mirror: duplicate below wins over the earlier Catalina mapping.
-      # Preserve behavior here; separately authorize removing ONLY this later duplicate.
-      # Keep the earlier instance expression/fallback; see lilac/discord-mirror.md.
+      # Native conversation mirror. The duplicate below wins over the earlier Catalina mapping.
+      # Preserve behavior here. Separately authorize removing ONLY this later duplicate.
+      # Keep the earlier instance expression/fallback. See lilac/discord-mirror.md.
       - LILAC_NATIVE_DISCORD_WEBHOOK_URL=${LILAC_NATIVE_DISCORD_WEBHOOK_URL}
       - LILAC_NATIVE_DISCORD_ROUTING=${LILAC_NATIVE_DISCORD_ROUTING}
 
@@ -1034,9 +1034,9 @@ services:
       - GITHUB_WEBHOOK_PATH=${GITHUB_WEBHOOK_PATH:-/github/webhook}
       - GITHUB_TOKEN=${GITHUB_TOKEN_CLAUDIA}
       # Provider: OpenAI / OpenAI-compatible / Anthropic-compatible
-      # Portainer instance inputs become unsuffixed container keys; apiKeyEnv names the latter.
-      # V3 named URLs live in core-config.yaml; legacy IDs still use the env base URL below.
-      # Keep that URL for embeddings, generate.image and Anthropic too; see lilac/README.md.
+      # Portainer instance inputs become unsuffixed container keys. apiKeyEnv names the latter.
+      # V3 named URLs live in core-config.yaml. Legacy IDs use the env base URL below.
+      # Keep that URL for embeddings, generate.image and Anthropic too. See lilac/README.md.
       - OPENAI_BASE_URL=${OPENAI_BASE_URL}
       - OPENAI_API_KEY=${OPENAI_API_KEY_CLAUDIA}
       - OPENAI_COMPATIBLE_BASE_URL=${OPENAI_COMPATIBLE_BASE_URL}
