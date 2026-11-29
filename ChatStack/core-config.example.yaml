@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=./.schemas/core-config.schema.json
-# Stock v3 starter; see lilac/README.md before adapting a private per-instance copy.
+# Stock v3 starter. See lilac/README.md before adapting a private per-instance copy.
 # Not mounted by Compose. Replace synthetic URL/model IDs before use.
 # apiKeyEnv names a CONTAINER variable, never a Portainer instance input or key value.
 configVersion: 3
@@ -20,7 +20,7 @@ models:
   fast:
     model: quick
 # Review v3 full delegation authority before enabling it for an installation.
-# This starter leaves delegation disabled; it does not change existing instances.
+# This starter leaves delegation disabled for review before use.
 agent:
   subagents:
     enabled: false
