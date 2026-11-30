@@ -1,0 +1,87 @@
+services:
+  catalina-tts:
+    image: ghcr.io/df-wu/catalina-voice-lab:latest
+    container_name: catalina-tts
+    restart: unless-stopped
+    init: true
+    read_only: true
+    shm_size: 1g
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      catalina-models:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
+    devices:
+      - /dev/nvidia0:/dev/nvidia0:rw
+      - /dev/nvidiactl:/dev/nvidiactl:rw
+      - /dev/nvidia-uvm:/dev/nvidia-uvm:rw
+    environment:
+      TZ: Asia/Taipei
+      CUDA_VISIBLE_DEVICES: "0"
+      NVIDIA_VISIBLE_DEVICES: void
+      LD_LIBRARY_PATH: /driver:/opt/conda/lib:/usr/local/cuda/lib64
+      OMP_NUM_THREADS: "8"
+      MKL_NUM_THREADS: "8"
+      OPENBLAS_NUM_THREADS: "8"
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+      - /work:size=512m,mode=1777
+    volumes:
+      - type: volume
+        source: models
+        target: /bundle
+        read_only: true
+        volume:
+          nocopy: true
+          subpath: tts-v1
+      - type: bind
+        source: /usr/lib/libcuda.so.1
+        target: /driver/libcuda.so.1
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /usr/lib/libnvidia-ml.so.1
+        target: /driver/libnvidia-ml.so.1
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /usr/lib/libnvidia-ptxjitcompiler.so.1
+        target: /driver/libnvidia-ptxjitcompiler.so.1
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /usr/lib/libnvidia-nvvm.so.4
+        target: /driver/libnvidia-nvvm.so.4
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  catalina-models:
+    image: ghcr.io/df-wu/catalina-voice-lab:bundle
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    secrets:
+      - source: github_token
+        mode: 0400
+    volumes:
+      - models:/models
+
+secrets:
+  github_token:
+    environment: CATALINA_MODEL_GITHUB_TOKEN
+
+volumes:
+  models:
