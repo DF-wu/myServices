@@ -1,0 +1,31 @@
+# Arcane remote agent documentation: https://getarcane.app/docs/remote/agents
+# Set the Manager URL and token in Portainer's stack Environment or a local Compose .env file.
+# Get the token from Agents > Add Agent in Arcane Manager. Never commit secrets.
+services:
+  arcane-agent:
+    image: ghcr.io/getarcaneapp/agent:latest
+    restart: unless-stopped
+    stop_grace_period: 15s
+    # The host cgroup namespace helps the agent identify its own container.
+    cgroup: host
+    # The agent connects outbound only. The Manager URL must be reachable from the agent host.
+    environment:
+      ARCANE_AGENT: "true"
+      # Auto prefers gRPC and falls back to WebSocket.
+      ARCANE_AGENT_TRANSPORT: auto
+      ARCANE_MANAGER_API_URL: "${ARCANE_MANAGER_API_URL:?Set ARCANE_MANAGER_API_URL to the reachable Arcane Manager URL}"
+      ARCANE_AGENT_TOKEN: "${ARCANE_AGENT_TOKEN:?Set ARCANE_AGENT_TOKEN from Agents > Add Agent in Arcane Manager}"
+    volumes:
+      # Access to the Docker socket grants control of the host Docker engine.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Keep the enrolled identity across recreations. Single-use tokens cannot enroll again.
+      - arcane-data:/app/data
+    healthcheck:
+      test: ["CMD", "./arcane-agent", "health", "--timeout", "2s"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  arcane-data:
