@@ -1,3 +1,4 @@
+# Update the runtime release tag and archive SHA-256 together.
 x-runtime-sha: &runtime-sha e7c98f2d8b4dcac6878fa1bd3d136ec056faed6130043adbda8cd98483b8a4c9
 
 services:
@@ -90,6 +91,7 @@ services:
       CATALINA_RUNTIME_TAG: tts-runtime-c413d52b7ec5ab5def40b8c773fb43b62068e0f3
       CATALINA_RUNTIME_SHA256: *runtime-sha
     secrets:
+      # The initializer reads this file to download the private release assets.
       - source: github_token
         mode: 0400
     volumes:
