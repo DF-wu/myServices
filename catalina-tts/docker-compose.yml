@@ -1,34 +1,60 @@
-# Update the runtime release tag and archive SHA-256 together.
+# Keep the runtime release tag and archive SHA-256 from the same upstream release.
 x-runtime-sha: &runtime-sha e7c98f2d8b4dcac6878fa1bd3d136ec056faed6130043adbda8cd98483b8a4c9
 
 services:
+  catalina-models:
+    image: ghcr.io/df-wu/catalina-voice-lab-models:service-bundle
+    platform: linux/amd64
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      CATALINA_RUNTIME_REPO: DF-wu/catalina-voice-lab
+      CATALINA_RUNTIME_TAG: tts-runtime-c413d52b7ec5ab5def40b8c773fb43b62068e0f3
+      CATALINA_RUNTIME_SHA256: *runtime-sha
+    secrets:
+      - source: github_token
+        mode: 0400
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    volumes:
+      - runtime:/runtime
+      - models:/models
+
   catalina-tts:
     image: ghcr.io/df-wu/catalina-voice-lab-models:service-cuda
     platform: linux/amd64
     container_name: catalina-tts
-    restart: unless-stopped
     init: true
-    read_only: true
-    shm_size: 1g
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
     depends_on:
       catalina-models:
         condition: service_completed_successfully
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: "${CATALINA_THREADS:-8}"
+    mem_limit: 22g
+    memswap_limit: 22g
+    pids_limit: 256
+    shm_size: 1g
+    environment:
+      CATALINA_VOICE_CONFIG: voices.json
+      CATALINA_IDLE_SECONDS: "300"
+      OMP_NUM_THREADS: "${CATALINA_THREADS:-8}"
+      MKL_NUM_THREADS: "${CATALINA_THREADS:-8}"
+      OPENBLAS_NUM_THREADS: "${CATALINA_THREADS:-8}"
+      CUDA_VISIBLE_DEVICES: "0"
+      NVIDIA_VISIBLE_DEVICES: void
+      LD_LIBRARY_PATH: /driver:/opt/conda/lib:/usr/local/cuda/lib64
+      TZ: Asia/Taipei
     ports:
       - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
     devices:
       - /dev/nvidia0:/dev/nvidia0:rw
       - /dev/nvidiactl:/dev/nvidiactl:rw
       - /dev/nvidia-uvm:/dev/nvidia-uvm:rw
-    environment:
-      TZ: Asia/Taipei
-      CUDA_VISIBLE_DEVICES: "0"
-      NVIDIA_VISIBLE_DEVICES: void
-      LD_LIBRARY_PATH: /driver:/opt/conda/lib:/usr/local/cuda/lib64
-      OMP_NUM_THREADS: "8"
-      MKL_NUM_THREADS: "8"
-      OPENBLAS_NUM_THREADS: "8"
     tmpfs:
       - /tmp:size=2g,mode=1777
       - /work:size=512m,mode=1777
@@ -72,31 +98,17 @@ services:
         bind:
           create_host_path: false
     healthcheck:
-      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
-      interval: 30s
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()
+      interval: 10s
       timeout: 5s
-      retries: 3
+      retries: 6
       start_period: 30s
-
-  catalina-models:
-    image: ghcr.io/df-wu/catalina-voice-lab-models:service-bundle
-    platform: linux/amd64
-    init: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    tmpfs:
-      - /tmp:size=32m,mode=1777
-    environment:
-      CATALINA_RUNTIME_REPO: DF-wu/catalina-voice-lab
-      CATALINA_RUNTIME_TAG: tts-runtime-c413d52b7ec5ab5def40b8c773fb43b62068e0f3
-      CATALINA_RUNTIME_SHA256: *runtime-sha
-    secrets:
-      # The initializer reads this file to download the private release assets.
-      - source: github_token
-        mode: 0400
-    volumes:
-      - runtime:/runtime
-      - models:/models
 
 secrets:
   github_token:
