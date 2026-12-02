@@ -2,9 +2,9 @@
 
 供 axolotl 的 Portainer Git Stack 使用，對齊
 [CapsWriter master `746c8a04dcce483c8731fa58ae62254c7625ce29`](https://github.com/DF-wu/CapsWriter-Offline-Container/commit/746c8a04dcce483c8731fa58ae62254c7625ce29)
-（2026-11-01）。本版依上游整合成單一 `docker-compose.yml`；**只拉 GHCR image，不在部署主機 build**。
+（2026-11-01）。目前的 V3 部署使用單一 `docker-compose.yml`，Server 和 Web 都直接拉取 GHCR `latest`。
 
-## 已核對環境與映像
+## 2026-11-01 的 V2 部署紀錄
 
 - GPU 0：Tesla P4、7680 MiB，driver `580.196.07`，UUID
   `GPU-82dd964b-0c4c-78d4-8bd3-f7067e8cb29f`。
@@ -34,12 +34,17 @@
 Portainer 即使不載入 repo 的 `.env`，仍會使用這些主檔預設。
 
 API key 使用現有 `DF_API_KEY` 或 `CAPSWRITER_HTTP_API_KEY`；實際秘密只由 Portainer 注入。
-若已有 `CAPSWRITER_SERVER_IMAGE`／`CAPSWRITER_WEB_IMAGE` 覆寫，確認仍指向想用的新版映像。
-P4 相關預設：
+`CAPSWRITER_SERVER_IMAGE` 和 `CAPSWRITER_WEB_IMAGE` 分別指定要拉取的映像。
+自 [V3.0.1](https://github.com/DF-wu/CapsWriter-Offline-Container/releases/tag/fork-v3.0.1) 起，
+Server 的 `latest` 已內含 CrispASR CUDA 12 執行庫。預設以 Tesla P4 執行 Musci Q8_0，
+閒置時保留模型。明確設 `CAPSWRITER_QWEN_GGUF_SOURCE=` 可切回官方分離式 Qwen。
 
 ```dotenv
 CAPSWRITER_MODEL_TYPE=qwen_asr
 CAPSWRITER_QWEN_PRESET=default
+CAPSWRITER_QWEN_GGUF_SOURCE=musci-q8_0
+CAPSWRITER_QWEN_GGUF_BACKEND=cuda
+CAPSWRITER_MODEL_IDLE_UNLOAD_SECONDS=0
 CAPSWRITER_INFERENCE_HARDWARE=auto
 CAPSWRITER_LLAMA_BACKEND=auto
 CAPSWRITER_TESLA_P4_OPTIMIZATION=true
@@ -47,8 +52,7 @@ CAPSWRITER_GPU_BOOST_ENABLED=false
 CAPSWRITER_SETTINGS_ENABLE=false
 ```
 
-在 Portainer **更新 Git Stack，重新拉取 image 並重新建立容器**，才能同時套用
-新版 Compose 與映像；只 restart 不會更新注入環境或掛載。修改 repo 本身不代表已部署。
+在 Portainer 更新 Git Stack，重新拉取 Server 和 Web 映像並重建容器。
 
 ## 網址與 Web
 
@@ -72,7 +76,8 @@ Web 是靜態頁面，瀏覽器直接呼叫 `http://axolotl.newhome:6017`。API 
 設定空字串（例如 `CAPSWRITER_NUM_THREADS=`）；刪除變數會恢復 Compose 預設而鎖定欄位。
 P4 旗標與 `CAPSWRITER_LLAMA_BACKEND` 仍是部署時設定，不由設定頁切換。
 
-`CAPSWRITER_MODELS_SOURCE` 預設為 `capswriter-server-models`，保留既有模型 volume。
+Qwen 與 Musci 共用 `capswriter-server-models`。V3 切換模型時會清除舊的受管理權重，
+回切時會重新下載。
 可改絕對 host bind 路徑，但必須先準備完整資料與映像 `appuser` 的寫入權限；切換來源
 不會自動搬資料。Logs 維持 `capswriter-server-logs`。
 
@@ -82,7 +87,7 @@ P4 旗標與 `CAPSWRITER_LLAMA_BACKEND` 仍是部署時設定，不由設定頁�
 
 ## P4 與調校
 
-P4 優化沿用 llama.cpp b7798／CUDA 11.8／SM61 decoder、原 FP16 ONNX encoder 與
+官方分離式 Qwen 的 P4 優化沿用 llama.cpp b7798／CUDA 11.8／SM61 decoder、原 FP16 ONNX encoder 與
 Q5_K_M GGUF，不更換權重，不調整時脈，也不需要 root 或額外 capabilities。
 主檔維持 `cap_drop: ALL` 與 `no-new-privileges:true`。
 
@@ -106,20 +111,19 @@ batch=4096、ubatch=512，實際 logical batch 受 `N_CTX=2048` 約束；降低 
 
 ## 驗證與回退
 
-部署後確認 image label 的 `org.opencontainers.image.revision` 為本版 SHA，並檢查：
+部署後確認 Server 和 Web 跑的是目前 `latest` 對應的 revision，並檢查 Musci 的啟動日誌：
 
 ```bash
-docker logs --since 10m capswriter-server 2>&1 | grep -E 'Tesla P4 optimization enabled|selected llama backend: cuda|CUDA decoder devices verified'
+docker logs --since 10m capswriter-server 2>&1 | grep 'Qwen full GGUF override requests the CrispASR CUDA backend'
 curl http://axolotl.newhome:6017/health
 curl http://axolotl.newhome:6017/ready
 curl http://axolotl.newhome:6018/health
 ```
 
 `/health` 是程序存活，`/ready` 才檢查模型 worker。確認 Web API root 後輸入 key，
-跑診斷並上傳已知音訊；僅有 healthy 不足以證明 CUDA decoder 生效。
+上傳已知音訊驗證逐字稿，再用 `nvidia-smi` 確認 `crispasr` 程序正在使用 P4。
 
-若要回退上一版，將 server／Web image 同時設為
-`sha-54e6b887382458f48b3aaa4d48872f002e02bef6`，保留原 stack 與資料 volumes。
+若要回退 V2，使用部署前的 Compose 與原 Server、Web 映像，並重新掛回原 stack 的資料卷。
 只關閉 P4 則設定 `CAPSWRITER_TESLA_P4_OPTIMIZATION=false`、backend `auto` 並重新部署。
 上游遷移細節見
 [單一 Compose 指南](https://github.com/DF-wu/CapsWriter-Offline-Container/blob/746c8a04dcce483c8731fa58ae62254c7625ce29/docs/compose.md)。
