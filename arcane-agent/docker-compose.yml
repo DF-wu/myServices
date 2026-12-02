@@ -1,5 +1,9 @@
 # Arcane remote agent documentation: https://getarcane.app/docs/remote/agents
-# Set the Manager URL and token in Portainer's stack Environment or a local Compose .env file.
+# For Portainer, set the Manager URL and token in the stack Environment.
+# For local Compose, run these commands from the arcane-agent directory.
+#   cp components/.env.example components/.env.local
+# Edit components/.env.local for this deployment, then run
+#   docker compose --env-file components/.env.local up -d
 # Get the token from Agents > Add Agent in Arcane Manager. Never commit secrets.
 services:
   arcane-agent:
