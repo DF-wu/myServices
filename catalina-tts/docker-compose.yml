@@ -1,6 +1,7 @@
 services:
   catalina-tts:
-    image: ghcr.io/df-wu/catalina-voice-lab-models:service-cuda
+    # M1.1 service-cuda image. Update all three image digests and the runtime together.
+    image: ghcr.io/df-wu/catalina-voice-lab-models@sha256:b8091fc07bf4e0283e25744459036de253eac18137ebd0c2e8bfa5a9f2a6af42
     restart: unless-stopped
     init: true
     depends_on:
@@ -43,7 +44,7 @@ services:
         volume:
           nocopy: true
           # The initializer unpacks the verified runtime under its archive SHA-256.
-          subpath: &runtime-sha b03323cba3ad5628f1c197f372974a1eacc251002604c1b4f46053573779cf6e
+          subpath: &runtime-sha a4288308a940698f1c3fc495909c9ff6739ae713de17efb7645b016b00ff778c
       - type: volume
         source: models
         target: /bundle
@@ -83,21 +84,35 @@ services:
       retries: 6
       start_period: 30s
 
-  # Prepare the private runtime and decrypt the models before the API starts.
+  # Prepare the runtime and decrypt the models before the API starts. Everything is
+  # downloaded anonymously as ciphertext and decrypted with CATALINA_MODEL_KEY.
   catalina-models:
-    image: ghcr.io/df-wu/catalina-voice-lab-models:service-bundle
+    # M1.1 initializer image (catalina-voice-lab-models releases/M1.digest).
+    image: ghcr.io/df-wu/catalina-voice-lab-models@sha256:6502ec65734c729f0a55f016dc8531561d678168205b2b5c0f3b76a186c85d67
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    # Run the M1.1 key-only initializer, pinned by commit and checked by SHA-256.
+    entrypoint:
+      - bash
+      - -euo
+      - pipefail
+      - -c
+      - |
+        curl --proto '=https' --fail --silent --show-error --location --retry 3 \
+          --output /tmp/seed-runtime.sh "$$CATALINA_SEED_URL"
+        printf '%s  /tmp/seed-runtime.sh\n' "$$CATALINA_SEED_SHA256" | sha256sum --check --status
+        exec bash /tmp/seed-runtime.sh
     environment:
-      CATALINA_RUNTIME_REPO: DF-wu/catalina-voice-lab
-      # Update the release tag and the archive SHA-256 in the runtime mount together.
-      CATALINA_RUNTIME_TAG: tts-runtime-afd29b850e2081f849e330b175c82fddd18762d5
+      CATALINA_SEED_URL: https://raw.githubusercontent.com/DF-wu/catalina-voice-lab-models/b89cc683ea60f0d89a0a09e7acd1e8919a4e3a51/deploy/seed-runtime.sh
+      CATALINA_SEED_SHA256: cd2acd9afa8c3010c97dc4104ce453677cb40cb894a3088e1e6a5e982896bb5b
+      # Update the runtime URL and the archive SHA-256 in the runtime mount together.
+      CATALINA_RUNTIME_URL: https://github.com/DF-wu/catalina-voice-lab-models/releases/download/M1.1/catalina-runtime.tar.gz.age
       CATALINA_RUNTIME_SHA256: *runtime-sha
     secrets:
-      - source: github_token
+      - source: model_key
         mode: 0400
-    # Keep the temporary model decryption key in memory.
+    # The initializer deletes its copy of the key before it exits.
     tmpfs:
       - /tmp:size=32m,mode=1777
     volumes:
@@ -105,10 +120,11 @@ services:
       - models:/models
 
 secrets:
-  github_token:
-    # Set this in the stack environment with Contents read access to Catalina Voice Lab.
-    # The initializer uses it to fetch a new runtime or the model decryption key.
-    environment: CATALINA_MODEL_GITHUB_TOKEN
+  model_key:
+    # Set CATALINA_MODEL_KEY in the stack environment to the M1 age identity
+    # (AGE-SECRET-KEY-...). It is needed only while the runtime or models are prepared;
+    # afterwards set it to an empty value, because Compose requires the variable.
+    environment: CATALINA_MODEL_KEY
 
 # Reuse the verified runtime and models by retaining these volumes when redeploying.
 volumes:
