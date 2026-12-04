@@ -10,9 +10,11 @@ Catalina Voice Lab serves the Catalina and Claudia voices in Taiwanese Mandarin,
 
    Both recipes pull their images anonymously from GHCR. [Portainer Git stack configuration](https://docs.portainer.io/user/docker/stacks/add#option-3-git-repository) · [Public Catalina Voice Lab images](https://github.com/DF-wu/catalina-voice-lab-models#deployment-images)
 2. Set `CATALINA_MODEL_GITHUB_TOKEN` in the stack's deployment environment. Use a fine-grained GitHub token scoped to the private `DF-wu/catalina-voice-lab` repository with **Contents: Read-only**. Compose provides it as `/run/secrets/github_token` to the initializer. For CLI use, copy `.env.example` to the ignored `.env` file and pass it to Compose with `--env-file .env` from this directory. [Compose secrets](https://docs.docker.com/reference/compose-file/secrets/)
-3. Set `CATALINA_TTS_PORT` if the default host port `8000` is in use, then deploy. Allow approximately 9 GiB for the initial model download and unpacking, plus space for the images.
+3. In the stack environment, set `CATALINA_MODEL=kanna` for Catalina or `CATALINA_MODEL=natsume` for Claudia. The selected model loads at startup and stays loaded until the service stops. To run both models, deploy two stacks with distinct names and `CATALINA_TTS_PORT` values. The default port is `8000`.
 
-The initializer checks the private runtime archive against the SHA-256 in Compose, obtains the model key from the private release, and decrypts and verifies the public model bundle. It writes to the `runtime` and `models` named volumes and exits. The TTS service starts after a successful exit and mounts both volumes read-only. To switch GPUs on the same host, select the other file for the same Compose project and keep the volumes. For a runtime update, use the release tag and archive SHA-256 from the same upstream release.
+The initializer verifies the private runtime and decrypts and verifies the public bundle, which contains both M1 models. Allow approximately 9 GiB for the initial model download and unpacking, plus space for the images. Keep the stack name and its `runtime` and `models` volumes when changing models or switching GPUs. When upgrading from the earlier runtime, supply the GitHub token again to download the new runtime archive. The initializer reuses the prepared model bundle.
+
+The API accepts `alloy` as the default `voice` value. You can omit `voice` or set `CATALINA_API_VOICE` in the stack to keep a client’s existing voice name. To use a bundled speed preset, set `CATALINA_VOICE_CONFIG` to `relaxed.json` or `brisk.json`. The default is `voice.json`.
 
 ## Verify speech
 
@@ -22,8 +24,8 @@ On the Docker host, the OpenAI-compatible Base URL defaults to `http://127.0.0.1
 curl --fail --silent --show-error http://127.0.0.1:8000/health
 curl --fail --silent --show-error http://127.0.0.1:8000/v1/audio/speech \
   -H 'Content-Type: application/json' \
-  --data '{"model":"catalina-tts","voice":"catalina","locale":"zh-TW","input":"你好，我在這裡。","response_format":"wav"}' \
-  --output catalina.wav
+  --data '{"model":"catalina-tts","locale":"zh-TW","input":"你好，我在這裡。","response_format":"wav"}' \
+  --output speech.wav
 ```
 
-Use `catalina` or `claudia` as the voice and `zh-TW`, `en`, or `ja` as the locale. The first speech request may take longer while the service loads the voice.
+Use `zh-TW`, `en`, or `ja` as the locale.
