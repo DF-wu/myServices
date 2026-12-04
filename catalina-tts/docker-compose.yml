@@ -9,18 +9,24 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    # Keep the unauthenticated API on loopback.
+    # CATALINA_TTS_PORT sets the host port. Use a different port for each stack.
+    # Bind to loopback because the API has no authentication.
     ports:
       - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
     environment:
-      # Load one model before the speech API starts.
+      # Required in the stack environment. Use kanna for Catalina or natsume for Claudia.
+      # The selected model loads at startup and stays loaded until the container stops.
       CATALINA_MODEL: "${CATALINA_MODEL:?Set CATALINA_MODEL to kanna or natsume}"
+      # Taiwanese Mandarin speed presets are voice.json (default), relaxed.json (0.96x),
+      # and brisk.json (1.10x). The default is 1.00x for Catalina and 1.06x for Claudia.
       CATALINA_VOICE_CONFIG: "${CATALINA_VOICE_CONFIG:-voice.json}"
+      # Clients can omit the voice field or send this name. CATALINA_MODEL selects the weights.
       CATALINA_API_VOICE: "${CATALINA_API_VOICE:-alloy}"
       # Use the host NVIDIA devices and driver libraries mounted below.
       CUDA_VISIBLE_DEVICES: "0"
       NVIDIA_VISIBLE_DEVICES: void
       LD_LIBRARY_PATH: /driver:/opt/conda/lib:/usr/local/cuda/lib64
+    # Expose the first NVIDIA device and the driver control nodes needed by CUDA.
     devices:
       - /dev/nvidia0:/dev/nvidia0:rw
       - /dev/nvidiactl:/dev/nvidiactl:rw
@@ -45,6 +51,7 @@ services:
         volume:
           nocopy: true
           subpath: tts-v1
+      # Fail at startup if a required host driver library is missing.
       - type: bind
         source: /usr/lib/libcuda.so.1
         target: /driver/libcuda.so.1
@@ -99,9 +106,11 @@ services:
 
 secrets:
   github_token:
-    # Set this in the deployment manager for the initializer.
+    # Set this in the stack environment with Contents read access to Catalina Voice Lab.
+    # The initializer uses it to fetch a new runtime or the model decryption key.
     environment: CATALINA_MODEL_GITHUB_TOKEN
 
+# Reuse the verified runtime and models by retaining these volumes when redeploying.
 volumes:
   runtime:
   models:

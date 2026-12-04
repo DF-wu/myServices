@@ -9,20 +9,27 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    # Keep the unauthenticated API on loopback.
+    # CATALINA_TTS_PORT sets the host port. Use a different port for each stack.
+    # Bind to loopback because the API has no authentication.
     ports:
       - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
-    # Map the RX 570 render node to the path expected by the Vulkan runtime.
+    # Set CATALINA_RX570_RENDER if the card uses a different host render node.
+    # The runtime expects to find the mapped device at /dev/dri/renderD128.
     devices:
       - "${CATALINA_RX570_RENDER:-/dev/dri/renderD128}:/dev/dri/renderD128:rw"
+    # Use the numeric GID from stat -Lc %g <host render node> to grant device access.
     group_add:
       - "${CATALINA_RX570_GID:?Set CATALINA_RX570_GID to the render node group ID}"
     environment:
-      # Load one model before the speech API starts.
+      # Required in the stack environment. Use kanna for Catalina or natsume for Claudia.
+      # The selected model loads at startup and stays loaded until the container stops.
       CATALINA_MODEL: "${CATALINA_MODEL:?Set CATALINA_MODEL to kanna or natsume}"
+      # Taiwanese Mandarin speed presets are voice.json (default), relaxed.json (0.96x),
+      # and brisk.json (1.10x). The default is 1.00x for Catalina and 1.06x for Claudia.
       CATALINA_VOICE_CONFIG: "${CATALINA_VOICE_CONFIG:-voice.json}"
+      # Clients can omit the voice field or send this name. CATALINA_MODEL selects the weights.
       CATALINA_API_VOICE: "${CATALINA_API_VOICE:-alloy}"
-      # The RX 570 runtime requires a thread count for the CPU part of inference.
+      # PyTorch uses these CPU threads for GPT inference. Vulkan decodes the waveform.
       OMP_NUM_THREADS: "8"
     # Give the read-only API container writable scratch and cache space.
     tmpfs:
@@ -74,9 +81,11 @@ services:
 
 secrets:
   github_token:
-    # Set this in the deployment manager for the initializer.
+    # Set this in the stack environment with Contents read access to Catalina Voice Lab.
+    # The initializer uses it to fetch a new runtime or the model decryption key.
     environment: CATALINA_MODEL_GITHUB_TOKEN
 
+# Reuse the verified runtime and models by retaining these volumes when redeploying.
 volumes:
   runtime:
   models:
