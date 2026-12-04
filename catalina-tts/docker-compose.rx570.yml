@@ -1,6 +1,3 @@
-# The initializer verifies this SHA-256 and uses it as the runtime volume subpath.
-x-runtime-sha: &runtime-sha b03323cba3ad5628f1c197f372974a1eacc251002604c1b4f46053573779cf6e
-
 services:
   catalina-tts:
     image: ghcr.io/df-wu/catalina-voice-lab-models:service-rx570
@@ -38,7 +35,8 @@ services:
         read_only: true
         volume:
           nocopy: true
-          subpath: *runtime-sha
+          # The initializer unpacks the verified runtime under its archive SHA-256.
+          subpath: &runtime-sha b03323cba3ad5628f1c197f372974a1eacc251002604c1b4f46053573779cf6e
       - type: volume
         source: models
         target: /bundle
@@ -61,7 +59,7 @@ services:
     security_opt: [no-new-privileges:true]
     environment:
       CATALINA_RUNTIME_REPO: DF-wu/catalina-voice-lab
-      # Update this tag together with the archive SHA-256 above.
+      # Update the release tag and the archive SHA-256 in the runtime mount together.
       CATALINA_RUNTIME_TAG: tts-runtime-afd29b850e2081f849e330b175c82fddd18762d5
       CATALINA_RUNTIME_SHA256: *runtime-sha
     secrets:
