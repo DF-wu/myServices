@@ -3,6 +3,9 @@ Personal Home Lab Services Configuration 👊😎💥
 
 Read the [deployment principles](AGENTS.md) before changing deployments.
 
+Use published image tags in deployment recipes. Pinning an image by digest
+(`image@sha256:…`) requires DF's explicit approval.
+
 See the [ChatStack Lilac / Catalina and Claudia guide](ChatStack/lilac/README.md)
 for v3 configuration, Portainer mappings, upgrades and Discord mirroring.
 

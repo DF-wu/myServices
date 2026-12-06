@@ -1,7 +1,6 @@
 services:
   catalina-tts:
-    # M1.1 service-rx570 image. Update all three image digests and the runtime together.
-    image: ghcr.io/df-wu/catalina-voice-lab-models@sha256:7df8eb18c307a8703963f4e1feaa33bdb4e514490f478a15385237a02a1ebccd
+    image: ghcr.io/df-wu/catalina-voice-lab-models:service-rx570
     restart: unless-stopped
     init: true
     depends_on:
@@ -64,8 +63,8 @@ services:
   # Prepare the runtime and decrypt the models before the API starts. Everything is
   # downloaded anonymously as ciphertext and decrypted with CATALINA_MODEL_KEY.
   catalina-models:
-    # M1.1 initializer image (catalina-voice-lab-models releases/M1.digest).
-    image: ghcr.io/df-wu/catalina-voice-lab-models@sha256:6502ec65734c729f0a55f016dc8531561d678168205b2b5c0f3b76a186c85d67
+    # The M1 tag is published for the initializer.
+    image: ghcr.io/df-wu/catalina-voice-lab-models:M1
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
