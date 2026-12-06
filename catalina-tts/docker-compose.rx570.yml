@@ -11,7 +11,8 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     environment:
-      # The age identity (AGE-SECRET-KEY-...). Needed on the first start of a release only.
+      # The age identity (AGE-SECRET-KEY-...). Installs the release on first start and
+      # the new archives of later patches; an installed release starts without it.
       CATALINA_MODEL_KEY: ${CATALINA_MODEL_KEY:-}
       # kanna (Catalina) or natsume (Claudia). Run one stack per voice.
       CATALINA_MODEL: ${CATALINA_MODEL:-kanna}
@@ -29,5 +30,5 @@ services:
       - "${CATALINA_RX570_GID:?Set CATALINA_RX570_GID to the group ID of the render node}"
 
 volumes:
-  # The installed release, about 6 GiB. Keep it to restart without the key.
+  # The installed release, about 6 GiB. Keep it to restart without downloading again.
   data:

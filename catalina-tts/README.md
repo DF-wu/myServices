@@ -14,9 +14,9 @@ The P4 recipe publishes the API on all interfaces at port `58000` by default; th
 
 1. Create a stack from one recipe. NVIDIA recipes need the NVIDIA Container Toolkit; the RX 570 recipe needs `CATALINA_RX570_GID`, the group ID from `stat -Lc %g /dev/dri/renderD128`.
 2. In the stack environment, set `CATALINA_MODEL_KEY` to the age identity (the `AGE-SECRET-KEY-…` line of the private key document) and `CATALINA_MODEL` to `kanna` (Catalina, the default) or `natsume` (Claudia). [Key document (private)](https://github.com/DF-wu/catalina-voice-lab/releases/download/tts-v1-keys/M1-DEPLOYMENT-KEY.md)
-3. Deploy. The first start downloads and installs the encrypted release (about 4.6 GiB) into the stack's `data` volume, which takes a few minutes. Later starts reuse the volume and need no key.
+3. Deploy. The first start downloads and installs the encrypted release (about 4.6 GiB) into the stack's `data` volume, which takes a few minutes. Later starts reuse the volume. Keep the key in the stack environment: patch releases that bring a new encrypted archive, such as a runtime fix, need it to install.
 
-`M2-<gpu>` follows the latest M2 patch, which arrives on redeployment. A new voice version means changing the tag, for example to `M3-p4`, and supplying the key again for one start. To run both voices, deploy two stacks with different names and ports.
+`M2-<gpu>` follows the latest M2 patch, which arrives on redeployment. A new voice version means changing the tag, for example to `M3-p4`. To run both voices, deploy two stacks with different names and ports.
 
 ## Verify
 
