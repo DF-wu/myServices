@@ -15,27 +15,28 @@ services:
     ports:
       - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
     environment:
-      # Required in the stack environment. Use kanna for Catalina or natsume for Claudia.
+      # Use kanna for Catalina (default) or natsume for Claudia.
       # The selected model loads at startup and stays loaded until the container stops.
-      CATALINA_MODEL: "${CATALINA_MODEL:?Set CATALINA_MODEL to kanna or natsume}"
+      CATALINA_MODEL: "${CATALINA_MODEL:-kanna}"
       # Taiwanese Mandarin speed presets are voice.json (default), relaxed.json (0.96x),
       # and brisk.json (1.10x). The default is 1.00x for Catalina and 1.06x for Claudia.
       CATALINA_VOICE_CONFIG: "${CATALINA_VOICE_CONFIG:-voice.json}"
       # Clients can omit the voice field or send this name. CATALINA_MODEL selects the weights.
       CATALINA_API_VOICE: "${CATALINA_API_VOICE:-alloy}"
-      # Use the host NVIDIA devices and driver libraries mounted below.
-      CUDA_VISIBLE_DEVICES: "0"
-      NVIDIA_VISIBLE_DEVICES: void
-      LD_LIBRARY_PATH: /driver:/opt/conda/lib:/usr/local/cuda/lib64
-    # Expose the first NVIDIA device and the driver control nodes needed by CUDA.
-    devices:
-      - /dev/nvidia0:/dev/nvidia0:rw
-      - /dev/nvidiactl:/dev/nvidiactl:rw
-      - /dev/nvidia-uvm:/dev/nvidia-uvm:rw
+    # NVIDIA Container Toolkit supplies the device and driver libraries.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              # Use a GPU index or UUID from nvidia-smi -L.
+              device_ids: ["${CATALINA_NVIDIA_DEVICE:-0}"]
+              capabilities: [gpu]
     # Give the read-only API container writable scratch and cache space.
     tmpfs:
       - /tmp:size=2g,mode=1777
       - /work:size=512m,mode=1777
+    # The public GPU image reads the runtime and weights prepared by the initializer.
     volumes:
       - type: volume
         source: runtime
@@ -52,31 +53,6 @@ services:
         volume:
           nocopy: true
           subpath: tts-v1
-      # Fail at startup if a required host driver library is missing.
-      - type: bind
-        source: /usr/lib/libcuda.so.1
-        target: /driver/libcuda.so.1
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /usr/lib/libnvidia-ml.so.1
-        target: /driver/libnvidia-ml.so.1
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /usr/lib/libnvidia-ptxjitcompiler.so.1
-        target: /driver/libnvidia-ptxjitcompiler.so.1
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: /usr/lib/libnvidia-nvvm.so.4
-        target: /driver/libnvidia-nvvm.so.4
-        read_only: true
-        bind:
-          create_host_path: false
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
       interval: 10s

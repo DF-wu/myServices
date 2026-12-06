@@ -14,7 +14,8 @@ services:
     # Bind to loopback because the API has no authentication.
     ports:
       - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
-    # Set CATALINA_RX570_RENDER if the card uses a different host render node.
+    # The image supplies the Vulkan driver. Set CATALINA_RX570_RENDER if the
+    # card uses a different host render node.
     # The runtime expects to find the mapped device at /dev/dri/renderD128.
     devices:
       - "${CATALINA_RX570_RENDER:-/dev/dri/renderD128}:/dev/dri/renderD128:rw"
@@ -22,9 +23,9 @@ services:
     group_add:
       - "${CATALINA_RX570_GID:?Set CATALINA_RX570_GID to the render node group ID}"
     environment:
-      # Required in the stack environment. Use kanna for Catalina or natsume for Claudia.
+      # Use kanna for Catalina (default) or natsume for Claudia.
       # The selected model loads at startup and stays loaded until the container stops.
-      CATALINA_MODEL: "${CATALINA_MODEL:?Set CATALINA_MODEL to kanna or natsume}"
+      CATALINA_MODEL: "${CATALINA_MODEL:-kanna}"
       # Taiwanese Mandarin speed presets are voice.json (default), relaxed.json (0.96x),
       # and brisk.json (1.10x). The default is 1.00x for Catalina and 1.06x for Claudia.
       CATALINA_VOICE_CONFIG: "${CATALINA_VOICE_CONFIG:-voice.json}"
@@ -36,6 +37,7 @@ services:
     tmpfs:
       - /tmp:size=2g,mode=1777
       - /work:size=512m,mode=1777
+    # The public GPU image reads the runtime and weights prepared by the initializer.
     volumes:
       - type: volume
         source: runtime
