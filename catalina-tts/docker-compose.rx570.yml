@@ -56,6 +56,21 @@ services:
         volume:
           nocopy: true
           subpath: tts-v1
+      # M2 replaces the two GPT checkpoints at the paths used by the M1 voice presets.
+      - type: volume
+        source: models
+        target: /bundle/assets/kanna/a2-gpt-selected.ckpt
+        read_only: true
+        volume:
+          nocopy: true
+          subpath: tts-voices-m2/kanna-s384.ckpt
+      - type: volume
+        source: models
+        target: /bundle/assets/natsume/tw-ja-064.ckpt
+        read_only: true
+        volume:
+          nocopy: true
+          subpath: tts-voices-m2/natsume-s192.ckpt
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
       interval: 10s
@@ -83,6 +98,42 @@ services:
         curl --proto '=https' --fail --silent --show-error --location --retry 3 \
           --output /tmp/seed-runtime.sh "$$CATALINA_SEED_URL"
         printf '%s  /tmp/seed-runtime.sh\n' "$$CATALINA_SEED_SHA256" | sha256sum --check --status
+        # Stage M2 first because the upstream initializer deletes its copy of the age key.
+        trap 'rm -f -- /run/secrets/model_key' EXIT
+        (
+          flock 9
+          if [[ -d /models/tts-voices-m2 ]]; then
+            echo 'Using verified M2 GPT weights from the Docker volume.'
+            exit 0
+          fi
+          if [[ ! -s /run/secrets/model_key ]]; then
+            echo 'Set CATALINA_MODEL_KEY to prepare the M2 weights.' >&2
+            exit 2
+          fi
+          rm -rf -- /models/.catalina-m2.*
+          stage=$$(mktemp -d /models/.catalina-m2.XXXXXXXX)
+          trap 'rm -rf -- "$$stage"' EXIT
+          cd "$$stage"
+          release=https://github.com/DF-wu/catalina-voice-lab-models/releases/download/tts-voices-m2
+          for part in 00 01; do
+            name=catalina-voices-m2.tar.gz.age.part-$$part
+            curl --disable --proto '=https' --proto-redir '=https' --fail --silent --show-error \
+              --location --retry 3 --output "$$name" -- "$$release/$$name"
+          done
+          printf '%s\n' \
+            '2a64f8b4f90c065011619c6ec172a1a09f9cc4a6291e3120fad9b9a0a3cb85a9  catalina-voices-m2.tar.gz.age.part-00' \
+            '44bafada12950ae4d910fdb086e8c6679232718916a3a7fe6d6149c58304f4da  catalina-voices-m2.tar.gz.age.part-01' |
+            sha256sum --strict --check
+          mkdir archive weights
+          cat catalina-voices-m2.tar.gz.age.part-* |
+            age --decrypt --identity /run/secrets/model_key |
+            tar --extract --gzip --no-same-owner --no-same-permissions --file - --directory archive
+          (cd archive && sha256sum --strict --quiet --check manifest.sha256)
+          install -m 0644 archive/assets/kanna/kanna-s384.ckpt weights/kanna-s384.ckpt
+          install -m 0644 archive/assets/natsume/natsume-s192.ckpt weights/natsume-s192.ckpt
+          mv -T -- weights /models/tts-voices-m2
+          echo 'Verified M2 GPT weights are ready.'
+        ) 9>/models/.m2.lock
         exec bash /tmp/seed-runtime.sh
     environment:
       CATALINA_SEED_URL: https://raw.githubusercontent.com/DF-wu/catalina-voice-lab-models/7f772ae562ee0ce677f697a9634c4eee9fc0f819/deploy/seed-runtime.sh
