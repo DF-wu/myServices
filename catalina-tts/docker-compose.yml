@@ -44,7 +44,7 @@ services:
         volume:
           nocopy: true
           # The initializer unpacks the verified runtime under its archive SHA-256.
-          subpath: &runtime-sha a4288308a940698f1c3fc495909c9ff6739ae713de17efb7645b016b00ff778c
+          subpath: &runtime-sha 6903ce04056ba35eaf5eba8fd45861bdc02875f25546288637e7936ab09eb3b5
       - type: volume
         source: models
         target: /bundle
@@ -67,7 +67,7 @@ services:
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    # Run the M1.1 key-only initializer, pinned by commit and checked by SHA-256.
+    # Run the M1.2 key-only initializer, pinned by commit and checked by SHA-256.
     entrypoint:
       - bash
       - -euo
@@ -79,10 +79,10 @@ services:
         printf '%s  /tmp/seed-runtime.sh\n' "$$CATALINA_SEED_SHA256" | sha256sum --check --status
         exec bash /tmp/seed-runtime.sh
     environment:
-      CATALINA_SEED_URL: https://raw.githubusercontent.com/DF-wu/catalina-voice-lab-models/b89cc683ea60f0d89a0a09e7acd1e8919a4e3a51/deploy/seed-runtime.sh
+      CATALINA_SEED_URL: https://raw.githubusercontent.com/DF-wu/catalina-voice-lab-models/7f772ae562ee0ce677f697a9634c4eee9fc0f819/deploy/seed-runtime.sh
       CATALINA_SEED_SHA256: cd2acd9afa8c3010c97dc4104ce453677cb40cb894a3088e1e6a5e982896bb5b
       # Update the runtime URL and the archive SHA-256 in the runtime mount together.
-      CATALINA_RUNTIME_URL: https://github.com/DF-wu/catalina-voice-lab-models/releases/download/M1.1/catalina-runtime.tar.gz.age
+      CATALINA_RUNTIME_URL: https://github.com/DF-wu/catalina-voice-lab-models/releases/download/M1.2/catalina-runtime.tar.gz.age
       CATALINA_RUNTIME_SHA256: *runtime-sha
     secrets:
       - source: model_key
