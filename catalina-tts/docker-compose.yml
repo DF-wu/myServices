@@ -1,6 +1,9 @@
 services:
   catalina-tts:
-    image: ghcr.io/df-wu/catalina-voice-lab-models:service-cuda
+    # Follows the latest M1 release; set a tag such as service-cuda-M1.3 to stay on one release.
+    image: ghcr.io/df-wu/catalina-voice-lab-models:service-cuda-M1
+    # The tag moves with each M1 patch; check for a newer image on every deployment.
+    pull_policy: always
     restart: unless-stopped
     init: true
     depends_on:
@@ -62,8 +65,10 @@ services:
   # Prepare the runtime and decrypt the models before the API starts. Everything is
   # downloaded anonymously as ciphertext and decrypted with CATALINA_MODEL_KEY.
   catalina-models:
-    # The M1 tag is published for the initializer.
-    image: ghcr.io/df-wu/catalina-voice-lab-models:M1
+    # The initializer of the M1 release line.
+    image: ghcr.io/df-wu/catalina-voice-lab-models:service-bundle-M1
+    # The tag moves with each M1 patch; check for a newer image on every deployment.
+    pull_policy: always
     init: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
