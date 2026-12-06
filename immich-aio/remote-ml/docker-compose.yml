@@ -1,0 +1,34 @@
+# Requires Docker with CDI support and NVIDIA Container Toolkit configured for CDI.
+# Portainer (Docker Standalone): Create a separate Git stack named immich-remote-ml.
+# Set the Compose path to immich-aio/remote-ml/docker-compose.yml and set
+# IMMICH_VERSION and IMMICH_ML_BIND_IP under Stack Environment.
+# Local Compose: Export both variables or set them in .env in this directory,
+# then run docker compose up -d from here.
+# Set IMMICH_VERSION to the matching Immich server release (for example, v3.4.1)
+# and IMMICH_ML_BIND_IP to the GPU host's private IPv4 address.
+# Remote ML is unauthenticated and receives image previews. Restrict TCP 3003
+# at the firewall to the originating Immich server.
+# In Immich ML URLs, put http://<gpu-host-private-ip>:3003 first and keep the
+# existing local ML URL second for fallback.
+
+name: immich-remote-ml
+
+services:
+  immich-machine-learning:
+    # The upstream image supplies the health check.
+    image: "ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:?Set IMMICH_VERSION to the matching Immich server version}-cuda"
+    restart: unless-stopped
+    devices:
+      # For another GPU, use its device name from nvidia-ctk cdi list.
+      - "nvidia.com/gpu=0"
+    environment:
+      MACHINE_LEARNING_MODEL_TTL: "120"
+      MACHINE_LEARNING_MODEL_TTL_POLL_S: "10"
+      MACHINE_LEARNING_WORKERS: "1"
+    ports:
+      - "${IMMICH_ML_BIND_IP:?Set IMMICH_ML_BIND_IP to the GPU host private IPv4 address}:3003:3003"
+    volumes:
+      - model-cache:/cache
+
+volumes:
+  model-cache:
