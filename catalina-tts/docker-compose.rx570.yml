@@ -1,164 +1,33 @@
+# Catalina TTS on an AMD RX 570 through Vulkan; the GPT runs on 8 CPU threads.
+# NVIDIA GPUs: docker-compose.yml or docker-compose.p4.yml. Guide: https://github.com/DF-wu/catalina-voice-lab-models
 services:
   catalina-tts:
-    # Follows the latest M1 release; set a tag such as service-rx570-M1.3 to stay on one release.
-    image: ghcr.io/df-wu/catalina-voice-lab-models:service-rx570-M1
-    # The tag moves with each M1 patch; check for a newer image on every deployment.
+    # M2-rx570 follows the latest M2 release; M2.0-rx570 stays on one release.
+    image: ghcr.io/df-wu/catalina-voice-lab-models:M2-rx570
     pull_policy: always
     restart: unless-stopped
     init: true
-    depends_on:
-      catalina-models:
-        condition: service_completed_successfully
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
-    # CATALINA_TTS_PORT sets the host port. Use a different port for each stack.
-    # Bind to loopback because the API has no authentication.
+    environment:
+      # The age identity (AGE-SECRET-KEY-...). Needed on the first start of a release only.
+      CATALINA_MODEL_KEY: ${CATALINA_MODEL_KEY:-}
+      # kanna (Catalina) or natsume (Claudia). Run one stack per voice.
+      CATALINA_MODEL: ${CATALINA_MODEL:-kanna}
+    # The API has no authentication, so publish it on loopback only.
     ports:
       - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
-    # The image supplies the Vulkan driver. Set CATALINA_RX570_RENDER if the
-    # card uses a different host render node.
-    # The runtime expects to find the mapped device at /dev/dri/renderD128.
+    volumes:
+      - data:/data
+    tmpfs:
+      - /tmp:size=2g
+    # The RX 570 render node, and its group ID from: stat -Lc %g /dev/dri/renderD128
     devices:
-      - "${CATALINA_RX570_RENDER:-/dev/dri/renderD128}:/dev/dri/renderD128:rw"
-    # Use the numeric GID from stat -Lc %g <host render node> to grant device access.
+      - "${CATALINA_RX570_RENDER:-/dev/dri/renderD128}:/dev/dri/renderD128"
     group_add:
-      - "${CATALINA_RX570_GID:?Set CATALINA_RX570_GID to the render node group ID}"
-    environment:
-      # Use kanna for Catalina (default) or natsume for Claudia.
-      # The selected model loads at startup and stays loaded until the container stops.
-      CATALINA_MODEL: "${CATALINA_MODEL:-kanna}"
-      # Taiwanese Mandarin speed presets are voice.json (default), relaxed.json (0.96x),
-      # and brisk.json (1.10x). The default is 1.00x for Catalina and 1.06x for Claudia.
-      CATALINA_VOICE_CONFIG: "${CATALINA_VOICE_CONFIG:-voice.json}"
-      # Clients can omit the voice field or send this name. CATALINA_MODEL selects the weights.
-      CATALINA_API_VOICE: "${CATALINA_API_VOICE:-alloy}"
-      # PyTorch uses these CPU threads for GPT inference. Vulkan decodes the waveform.
-      OMP_NUM_THREADS: "8"
-    # Give the read-only API container writable scratch and cache space.
-    tmpfs:
-      - /tmp:size=2g,mode=1777
-      - /work:size=512m,mode=1777
-    # The public GPU image reads the runtime and weights prepared by the initializer.
-    volumes:
-      - type: volume
-        source: runtime
-        target: /lab/runtime
-        read_only: true
-        volume:
-          nocopy: true
-          # The initializer unpacks the verified runtime under its archive SHA-256.
-          subpath: &runtime-sha 6903ce04056ba35eaf5eba8fd45861bdc02875f25546288637e7936ab09eb3b5
-      - type: volume
-        source: models
-        target: /bundle
-        read_only: true
-        volume:
-          nocopy: true
-          subpath: tts-v1
-      # M2 replaces the two GPT checkpoints at the paths used by the M1 voice presets.
-      - type: volume
-        source: models
-        target: /bundle/assets/kanna/a2-gpt-selected.ckpt
-        read_only: true
-        volume:
-          nocopy: true
-          subpath: tts-voices-m2/kanna-s384.ckpt
-      - type: volume
-        source: models
-        target: /bundle/assets/natsume/tw-ja-064.ckpt
-        read_only: true
-        volume:
-          nocopy: true
-          subpath: tts-voices-m2/natsume-s192.ckpt
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
-      interval: 10s
-      timeout: 5s
-      retries: 6
-      start_period: 30s
+      - "${CATALINA_RX570_GID:?Set CATALINA_RX570_GID to the group ID of the render node}"
 
-  # Prepare the runtime and decrypt the models before the API starts. Everything is
-  # downloaded anonymously as ciphertext and decrypted with CATALINA_MODEL_KEY.
-  catalina-models:
-    # The initializer of the M1 release line.
-    image: ghcr.io/df-wu/catalina-voice-lab-models:service-bundle-M1
-    # The tag moves with each M1 patch; check for a newer image on every deployment.
-    pull_policy: always
-    init: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    # Run the M1.2 key-only initializer, pinned by commit and checked by SHA-256.
-    entrypoint:
-      - bash
-      - -euo
-      - pipefail
-      - -c
-      - |
-        curl --proto '=https' --fail --silent --show-error --location --retry 3 \
-          --output /tmp/seed-runtime.sh "$$CATALINA_SEED_URL"
-        printf '%s  /tmp/seed-runtime.sh\n' "$$CATALINA_SEED_SHA256" | sha256sum --check --status
-        # Stage M2 first because the upstream initializer deletes its copy of the age key.
-        trap 'rm -f -- /run/secrets/model_key' EXIT
-        (
-          flock 9
-          if [[ -d /models/tts-voices-m2 ]]; then
-            echo 'Using verified M2 GPT weights from the Docker volume.'
-            exit 0
-          fi
-          if [[ ! -s /run/secrets/model_key ]]; then
-            echo 'Set CATALINA_MODEL_KEY to prepare the M2 weights.' >&2
-            exit 2
-          fi
-          rm -rf -- /models/.catalina-m2.*
-          stage=$$(mktemp -d /models/.catalina-m2.XXXXXXXX)
-          trap 'rm -rf -- "$$stage"' EXIT
-          cd "$$stage"
-          release=https://github.com/DF-wu/catalina-voice-lab-models/releases/download/tts-voices-m2
-          for part in 00 01; do
-            name=catalina-voices-m2.tar.gz.age.part-$$part
-            curl --disable --proto '=https' --proto-redir '=https' --fail --silent --show-error \
-              --location --retry 3 --output "$$name" -- "$$release/$$name"
-          done
-          printf '%s\n' \
-            '2a64f8b4f90c065011619c6ec172a1a09f9cc4a6291e3120fad9b9a0a3cb85a9  catalina-voices-m2.tar.gz.age.part-00' \
-            '44bafada12950ae4d910fdb086e8c6679232718916a3a7fe6d6149c58304f4da  catalina-voices-m2.tar.gz.age.part-01' |
-            sha256sum --strict --check
-          mkdir archive weights
-          cat catalina-voices-m2.tar.gz.age.part-* |
-            age --decrypt --identity /run/secrets/model_key |
-            tar --extract --gzip --no-same-owner --no-same-permissions --file - --directory archive
-          (cd archive && sha256sum --strict --quiet --check manifest.sha256)
-          install -m 0644 archive/assets/kanna/kanna-s384.ckpt weights/kanna-s384.ckpt
-          install -m 0644 archive/assets/natsume/natsume-s192.ckpt weights/natsume-s192.ckpt
-          mv -T -- weights /models/tts-voices-m2
-          echo 'Verified M2 GPT weights are ready.'
-        ) 9>/models/.m2.lock
-        exec bash /tmp/seed-runtime.sh
-    environment:
-      CATALINA_SEED_URL: https://raw.githubusercontent.com/DF-wu/catalina-voice-lab-models/7f772ae562ee0ce677f697a9634c4eee9fc0f819/deploy/seed-runtime.sh
-      CATALINA_SEED_SHA256: cd2acd9afa8c3010c97dc4104ce453677cb40cb894a3088e1e6a5e982896bb5b
-      # Update the runtime URL and the archive SHA-256 in the runtime mount together.
-      CATALINA_RUNTIME_URL: https://github.com/DF-wu/catalina-voice-lab-models/releases/download/M1.2/catalina-runtime.tar.gz.age
-      CATALINA_RUNTIME_SHA256: *runtime-sha
-    secrets:
-      - source: model_key
-        mode: 0400
-    # The initializer deletes its copy of the key before it exits.
-    tmpfs:
-      - /tmp:size=32m,mode=1777
-    volumes:
-      - runtime:/runtime
-      - models:/models
-
-secrets:
-  model_key:
-    # Set CATALINA_MODEL_KEY in the stack environment to the M1 age identity
-    # (AGE-SECRET-KEY-...). It is needed only while the runtime or models are prepared;
-    # afterwards set it to an empty value, because Compose requires the variable.
-    environment: CATALINA_MODEL_KEY
-
-# Reuse the verified runtime and models by retaining these volumes when redeploying.
 volumes:
-  runtime:
-  models:
+  # The installed release, about 6 GiB. Keep it to restart without the key.
+  data:
