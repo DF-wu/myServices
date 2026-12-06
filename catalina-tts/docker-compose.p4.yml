@@ -16,7 +16,7 @@ services:
     # CATALINA_TTS_PORT sets the host port. Use a different port for each stack.
     # Bind to loopback because the API has no authentication.
     ports:
-      - ${CATALINA_TTS_PORT:-58000}:8000"
+      - "${CATALINA_TTS_PORT:-58000}:8000"
     environment:
       # Use kanna for Catalina (default) or natsume for Claudia.
       # The selected model loads at startup and stays loaded until the container stops.
