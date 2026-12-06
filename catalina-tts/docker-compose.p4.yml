@@ -1,0 +1,114 @@
+services:
+  catalina-tts:
+    # Pascal GPUs such as the Tesla P4 (compute capability 6.x) need the CUDA 12.6 build.
+    image: ghcr.io/df-wu/catalina-voice-lab-models:service-p4
+    restart: unless-stopped
+    init: true
+    depends_on:
+      catalina-models:
+        condition: service_completed_successfully
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # CATALINA_TTS_PORT sets the host port. Use a different port for each stack.
+    # Bind to loopback because the API has no authentication.
+    ports:
+      - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
+    environment:
+      # Use kanna for Catalina (default) or natsume for Claudia.
+      # The selected model loads at startup and stays loaded until the container stops.
+      CATALINA_MODEL: "${CATALINA_MODEL:-kanna}"
+      # Taiwanese Mandarin speed presets are voice.json (default), relaxed.json (0.96x),
+      # and brisk.json (1.10x). The default is 1.00x for Catalina and 1.06x for Claudia.
+      CATALINA_VOICE_CONFIG: "${CATALINA_VOICE_CONFIG:-voice.json}"
+      # Clients can omit the voice field or send this name. CATALINA_MODEL selects the weights.
+      CATALINA_API_VOICE: "${CATALINA_API_VOICE:-alloy}"
+      # fp16 needs about 2.3-2.5 GiB of GPU memory, so the service fits beside other work
+      # such as CapsWriter on an 8 GB card. On an otherwise idle card, fp32 is about 10% faster
+      # and needs 4.3-4.7 GiB.
+      CATALINA_PRECISION: "${CATALINA_PRECISION:-fp16}"
+      # CUDA graphs are much slower on the Tesla P4; keep them off.
+      CATALINA_CUDA_GRAPH: "0"
+    # NVIDIA Container Toolkit supplies the device and driver libraries.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              # Use a GPU index or UUID from nvidia-smi -L.
+              device_ids: ["${CATALINA_NVIDIA_DEVICE:-0}"]
+              capabilities: [gpu]
+    # Give the read-only API container writable scratch and cache space.
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+      - /work:size=512m,mode=1777
+    # The public GPU image reads the runtime and weights prepared by the initializer.
+    volumes:
+      - type: volume
+        source: runtime
+        target: /lab/runtime
+        read_only: true
+        volume:
+          nocopy: true
+          # The initializer unpacks the verified runtime under its archive SHA-256.
+          subpath: &runtime-sha 6903ce04056ba35eaf5eba8fd45861bdc02875f25546288637e7936ab09eb3b5
+      - type: volume
+        source: models
+        target: /bundle
+        read_only: true
+        volume:
+          nocopy: true
+          subpath: tts-v1
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  # Prepare the runtime and decrypt the models before the API starts. Everything is
+  # downloaded anonymously as ciphertext and decrypted with CATALINA_MODEL_KEY.
+  catalina-models:
+    # The M1 tag is published for the initializer.
+    image: ghcr.io/df-wu/catalina-voice-lab-models:M1
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    # Run the M1.2 key-only initializer, pinned by commit and checked by SHA-256.
+    entrypoint:
+      - bash
+      - -euo
+      - pipefail
+      - -c
+      - |
+        curl --proto '=https' --fail --silent --show-error --location --retry 3 \
+          --output /tmp/seed-runtime.sh "$$CATALINA_SEED_URL"
+        printf '%s  /tmp/seed-runtime.sh\n' "$$CATALINA_SEED_SHA256" | sha256sum --check --status
+        exec bash /tmp/seed-runtime.sh
+    environment:
+      CATALINA_SEED_URL: https://raw.githubusercontent.com/DF-wu/catalina-voice-lab-models/7f772ae562ee0ce677f697a9634c4eee9fc0f819/deploy/seed-runtime.sh
+      CATALINA_SEED_SHA256: cd2acd9afa8c3010c97dc4104ce453677cb40cb894a3088e1e6a5e982896bb5b
+      # Update the runtime URL and the archive SHA-256 in the runtime mount together.
+      CATALINA_RUNTIME_URL: https://github.com/DF-wu/catalina-voice-lab-models/releases/download/M1.2/catalina-runtime.tar.gz.age
+      CATALINA_RUNTIME_SHA256: *runtime-sha
+    secrets:
+      - source: model_key
+        mode: 0400
+    # The initializer deletes its copy of the key before it exits.
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    volumes:
+      - runtime:/runtime
+      - models:/models
+
+secrets:
+  model_key:
+    # Set CATALINA_MODEL_KEY in the stack environment to the M1 age identity
+    # (AGE-SECRET-KEY-...). It is needed only while the runtime or models are prepared;
+    # afterwards set it to an empty value, because Compose requires the variable.
+    environment: CATALINA_MODEL_KEY
+
+# Reuse the verified runtime and models by retaining these volumes when redeploying.
+volumes:
+  runtime:
+  models:
