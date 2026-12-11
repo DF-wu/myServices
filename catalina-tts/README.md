@@ -1,10 +1,10 @@
 # Catalina TTS with Drama3
 
-The stack serves both Drama3 voices, `kanna` (Catalina) and `natsume` (Claudia), through speech.cpp. The API base URL is `http://<docker-host>:8000/v1`.
+The default model serves both Drama3 voices, `kanna` (Catalina) and `natsume` (Claudia), through speech.cpp. The API base URL is `http://<docker-host>:8000/v1`.
 
 ## Deploy
 
-Use [`docker-compose.yml`](docker-compose.yml) on a Linux x86-64 host with Docker Engine 28 or later and the Compose plugin. Set `CATALINA_MODEL_KEY` to the existing Catalina age identity in the deployment manager's stack environment. CLI users can copy [`.env.example`](.env.example) to `.env`. [Copy the deployment key (private)](https://github.com/DF-wu/df-voice-lab/blob/master/README.md#catalina-部署金鑰)
+Use [`docker-compose.yml`](docker-compose.yml) on a Linux x86-64 host with Docker Engine 28 or later and the Compose plugin. For Drama3, set `CATALINA_MODEL_KEY` to the existing Catalina age identity in the deployment manager's stack environment. CLI users can copy [`.env.example`](.env.example) to `.env`. [Copy the deployment key (private)](https://github.com/DF-wu/df-voice-lab/blob/master/README.md#catalina-部署金鑰)
 
 | GPU | Stack settings |
 | --- | --- |
@@ -17,11 +17,21 @@ docker compose up -d
 docker compose logs -f catalina-tts
 ```
 
-Compose pulls the published GPU variant from GHCR. On the first start the container verifies and installs both encrypted voice files and downloads the 20.8 GB Drama3 model. The `drama3-data` volume preserves the files and resumes an interrupted model download. Later starts reuse the volume. Allow at least 30 GB of free disk and 32 GiB of system RAM. Drama3 uses available VRAM and offloads experts to the CPU. [Published images](https://github.com/DF-wu/catalina-voice-lab-models/pkgs/container/catalina-voice-lab-models) · [Drama3 memory requirements](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/models/drama3.md#devices-and-memory)
+Compose pulls the published GPU variant from GHCR. speech.cpp downloads and verifies the selected model on first use. The `drama3-data` volume retains the model cache and the installed Drama3 voices. The default Drama3 model is 20.8 GB. Allow at least 30 GB of free disk and 32 GiB of system RAM for that model. [Published images](https://github.com/DF-wu/catalina-voice-lab-models/pkgs/container/catalina-voice-lab-models) · [Drama3 memory requirements](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/models/drama3.md#devices-and-memory)
 
 Compose publishes TCP port 8000 on all host IPv4 interfaces by default. Set `CATALINA_TTS_PORT` to change the host port and `CATALINA_TTS_BIND` to select a host interface. Point an existing reverse proxy at the published host address and port. Containers in the same Compose project can use `http://catalina-tts:8000/v1`.
 
 speech.cpp serves its built-in page in loopback mode. This recipe listens on `0.0.0.0` inside the container to serve the API through Docker's published port. [speech.cpp access rules](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/server.md#access)
+
+## Select a model
+
+Set `CATALINA_MODEL_ID` in the stack environment and redeploy. It defaults to `drama-3`. Use a name or a `NAME:TYPE` value from the catalog, such as `qwen3-tts-0.6b:q4_k`. To list the catalog in the image, run:
+
+```sh
+docker compose run --rm --no-deps --entrypoint speech catalina-tts models
+```
+
+The preinstalled `kanna` and `natsume` voices apply to Drama3. Other models use their own voices and API endpoints. Read the active model ID, supported options, and voices from `GET /v1/models`. [speech.cpp model catalog](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/cli.md#speech-models)
 
 ## Use the API
 
@@ -29,8 +39,8 @@ speech.cpp serves its built-in page in loopback mode. This recipe listens on `0.
 | --- | --- |
 | Base URL | `http://<docker-host>:8000/v1` or the existing reverse proxy URL ending in `/v1` |
 | API key | Leave blank for direct access, or enter `unused` if the client requires a value. Use the reverse proxy's API key when it enforces authentication. |
-| Model ID | `drama-3` |
-| Voice | `kanna` (Catalina) or `natsume` (Claudia) |
+| Model ID | The ID returned by `GET /v1/models`. The default is `drama-3`. |
+| Voice | For Drama3 use `kanna` (Catalina) or `natsume` (Claudia). |
 | Response format | `wav` for a complete file or `pcm` with `stream_format: "sse"` for SSE |
 
 The stack starts speech.cpp with `--cors-origin '*'` so browser clients can call the API from any origin. `CATALINA_MODEL_KEY` unlocks the voice files during installation. [speech.cpp server options](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/server.md#access)
