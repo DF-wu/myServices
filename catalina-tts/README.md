@@ -1,6 +1,6 @@
 # Catalina TTS with Drama3
 
-The stack starts one speech.cpp server with Drama3 and both voices, `kanna` (Catalina) and `natsume` (Claudia). Open `http://127.0.0.1:8000/` on the Docker host to try them in **Speak**. The API base URL is `http://127.0.0.1:8000/v1`. [speech.cpp server and page](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/server.md)
+The stack serves both Drama3 voices, `kanna` (Catalina) and `natsume` (Claudia), through speech.cpp. The API base URL is `http://<docker-host>:8000/v1`.
 
 ## Deploy
 
@@ -19,18 +19,14 @@ docker compose logs -f catalina-tts
 
 Compose pulls the published GPU variant from GHCR. On the first start the container verifies and installs both encrypted voice files and downloads the 20.8 GB Drama3 model. The `drama3-data` volume preserves the files and resumes an interrupted model download. Later starts reuse the volume. Allow at least 30 GB of free disk and 32 GiB of system RAM. Drama3 uses available VRAM and offloads experts to the CPU. [Published images](https://github.com/DF-wu/catalina-voice-lab-models/pkgs/container/catalina-voice-lab-models) · [Drama3 memory requirements](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/models/drama3.md#devices-and-memory)
 
-The service binds directly to host loopback so speech.cpp serves its built-in page. Use a free `CATALINA_TTS_PORT` for each instance. Container clients need access to the host's loopback namespace. Clients that reached the old P4 service over the LAN now use SSH forwarding. Forward the configured port at both ends, using your own SSH login and host.
+Compose publishes TCP port 8000 on all host IPv4 interfaces by default. Set `CATALINA_TTS_PORT` to change the host port and `CATALINA_TTS_BIND` to select a host interface. Point an existing reverse proxy at the published host address and port. Containers in the same Compose project can use `http://catalina-tts:8000/v1`.
 
-```sh
-ssh -N -L 8000:127.0.0.1:8000 user@docker-host
-```
-
-In **Speak**, select `kanna` or `natsume`, enter text, and play or save the generated audio. Drama3 understands inline cues such as `[whispers]` and `[laughs]`. Use `none` to let it choose a voice from the text. Transcribe, Live and Talk require selecting their respective models in the page. Downloads from the page are cached in the `drama3-data` volume. Selecting another synthesis model replaces Drama3 for that running process. Restart the service to load Drama3 and the two configured voices again. [Page controls](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/server.md#the-page) · [Drama3 voice files and cues](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/models/drama3.md)
+speech.cpp serves its built-in page in loopback mode. This recipe listens on `0.0.0.0` inside the container to serve the API through Docker's published port. [speech.cpp access rules](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/server.md#access)
 
 ## Use the API
 
 ```sh
-base=http://127.0.0.1:8000
+base=http://docker-host:8000
 curl -fsS "$base/health"
 curl -fsS "$base/v1/models"
 
