@@ -1,45 +1,27 @@
-# Catalina TTS with speech.cpp and Drama3. Build the local image on the Docker host first.
-# The RX 570 recipe uses this file as the base. See README.md for the P4 port.
+# NVIDIA CDI is the default. For RX 570 select the rx570 image and its render node.
 services:
   catalina-tts:
-    image: df-voice-lab-speech:vulkan
-    pull_policy: never
+    image: ghcr.io/df-wu/catalina-voice-lab-models:drama3-${CATALINA_DRAMA3_VARIANT:-nvidia}
+    pull_policy: always
     restart: unless-stopped
     init: true
     read_only: true
     cap_drop: [ALL]
-    # The model and voice files may be private to the host user who created them.
-    cap_add: [DAC_OVERRIDE]
     security_opt: [no-new-privileges:true]
-    # speech.cpp enables its built-in page when it listens on loopback. Host networking
-    # keeps that listener reachable from the host and over an SSH tunnel.
+    # The native page is available when speech.cpp listens on host loopback.
     network_mode: host
     environment:
-      SPEECH_MODEL_DIR: /speech-cache
-      XDG_CACHE_HOME: /speech-cache
+      # Existing age identity. Required on first start with an empty data volume.
+      CATALINA_MODEL_KEY: ${CATALINA_MODEL_KEY:-}
     devices:
-      # Accept an index or GPU UUID from nvidia-ctk cdi list. CDI supplies the Vulkan ICD.
-      - "nvidia.com/gpu=${CATALINA_NVIDIA_DEVICE:-0}"
+      - "${CATALINA_GPU_DEVICE:-nvidia.com/gpu=${CATALINA_NVIDIA_DEVICE:-0}}"
     volumes:
-      - type: bind
-        source: "${CATALINA_DRAMA3_MODEL_DIR:?Set CATALINA_DRAMA3_MODEL_DIR on the Docker host}"
-        target: /models
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
-        source: "${CATALINA_DRAMA3_REFS_DIR:?Set CATALINA_DRAMA3_REFS_DIR on the Docker host}"
-        target: /refs
-        read_only: true
-        bind:
-          create_host_path: false
-      # Models fetched from the web page are cached separately from the startup assets.
-      - speech-cache:/speech-cache
+      # First start downloads the model and installs both voices here.
+      - drama3-data:/data
     tmpfs:
-      - /tmp:size=2g
+      - /tmp
+    entrypoint: ["drama3-serve"]
     command:
-      - serve
-      - /models/Drama-35B-A3B-v3-Q4_K.gguf
       - --host
       - 127.0.0.1
       - --port
@@ -48,17 +30,12 @@ services:
       - Vulkan0
       - --threads
       - "${CATALINA_DRAMA3_THREADS:-8}"
-      # Both voices share the same model. Select either by name in Speak or in the API.
-      - --add-voice
-      - kanna=/refs/kanna.voice.gguf
-      - --add-voice
-      - natsume=/refs/natsume.voice.gguf
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${CATALINA_TTS_PORT:-8000}/health"]
       interval: 10s
       timeout: 5s
       retries: 6
-      start_period: 120s
+      start_period: 30m
 
 volumes:
-  speech-cache:
+  drama3-data:

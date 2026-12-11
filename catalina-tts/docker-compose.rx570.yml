@@ -1,8 +1,7 @@
-# Load after docker-compose.yml. RADV needs only the selected amdgpu render node.
+# Compatibility override for stacks that already load both Compose files.
+# New deployments can use docker-compose.yml with the RX 570 stack settings in README.md.
 services:
   catalina-tts:
-    image: df-voice-lab-speech:vulkan-rx570
+    image: ghcr.io/df-wu/catalina-voice-lab-models:drama3-rx570
     devices: !override
-      - "${CATALINA_RX570_RENDER:-/dev/dri/renderD128}:/dev/dri/renderD128"
-    environment:
-      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/radeon_icd.json
+      - "${CATALINA_GPU_DEVICE:-${CATALINA_RX570_RENDER:-/dev/dri/renderD128}}"
