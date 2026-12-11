@@ -3,8 +3,8 @@
 # Base URL  http://<docker-host>:8000/v1 or your reverse proxy URL ending in /v1
 # API key   Leave blank for direct access. Use "unused" if your client requires a value.
 #           If your reverse proxy enforces authentication, use its API key instead.
-# Model ID  drama-3
-# Voice     kanna (Catalina) or natsume (Claudia)
+# Model ID  Use the ID returned by GET /v1/models. The default is drama-3.
+# Voice     For Drama3 use kanna (Catalina) or natsume (Claudia).
 # Format    wav for a complete file. Use pcm and stream_format=sse for SSE.
 services:
   catalina-tts:
@@ -19,12 +19,14 @@ services:
     ports:
       - "${CATALINA_TTS_BIND:-0.0.0.0}:${CATALINA_TTS_PORT:-8000}:8000"
     environment:
-      # Existing age identity. Required on first start with an empty data volume.
+      # Catalog NAME or NAME:TYPE from speech models.
+      CATALINA_MODEL_ID: ${CATALINA_MODEL_ID:-drama-3:q4_k}
+      # Existing age identity for the first installation of the Drama3 voices.
       CATALINA_MODEL_KEY: ${CATALINA_MODEL_KEY:-}
     devices:
       - "${CATALINA_GPU_DEVICE:-nvidia.com/gpu=${CATALINA_NVIDIA_DEVICE:-0}}"
     volumes:
-      # First start downloads the model and installs both voices here.
+      # Store downloaded models and installed Drama3 voice files here.
       - drama3-data:/data
     tmpfs:
       - /tmp
