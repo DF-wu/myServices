@@ -26,7 +26,7 @@ docker compose -f docker-compose.yml -f docker-compose.rx570.yml up -d --wait --
 CATALINA_TTS_PORT=58000 docker compose -f docker-compose.p4.yml up -d --wait --wait-timeout 240
 ```
 
-The service binds directly to host loopback so speech.cpp serves its built-in page. Use a free `CATALINA_TTS_PORT` for each instance. Container clients need access to the host's loopback namespace. From another machine, forward the same port at both ends and open the local URL. Use your own SSH login and host.
+The service binds directly to host loopback so speech.cpp serves its built-in page. Use a free `CATALINA_TTS_PORT` for each instance. Container clients need access to the host's loopback namespace. Clients that reached the old P4 service over the LAN now use SSH forwarding. Forward the configured port at both ends, using your own SSH login and host.
 
 ```sh
 ssh -N -L 8000:127.0.0.1:8000 user@docker-host
@@ -57,4 +57,4 @@ Drama3 outputs 44.1 kHz mono. Omit `stream_format` with `response_format: "pcm"`
 
 Build the matching image again from the Voice Lab checkout to pick up a newer speech.cpp release, then recreate the stack with the same settings. The Docker host must have the new local image before redeployment. Use `docker compose exec catalina-tts speech --version` with the same Compose file arguments to check the running version.
 
-For clients moving from M2, set `voice` on each request, omit `model` or set it to `drama-3`, and remove the old `locale` and `speed` fields. Pick WAV or PCM explicitly if your client previously requested MP3. The M2 recipes, model key and `data` volume can be reused for rollback. Keep that volume until the migration is verified. [Archived M2 recipes](https://github.com/DF-wu/catalina-voice-lab-models#deploy)
+For clients moving from M2, set `voice` on each request, omit `model` or set it to `drama-3`, and remove the old `locale` and `speed` fields. Pick WAV or PCM explicitly if your client previously requested MP3. To roll back, redeploy the archived M2 recipe with the original stack name and model key so it can reuse the original `data` volume. Keep that volume until the migration is verified. [Archived M2 recipes](https://github.com/DF-wu/catalina-voice-lab-models#deploy)
