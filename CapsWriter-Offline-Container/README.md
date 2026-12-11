@@ -42,7 +42,7 @@ Server 的 `latest` 已內含 CrispASR CUDA 12 執行庫。預設以 Tesla P4 �
 ```dotenv
 CAPSWRITER_MODEL_TYPE=qwen_asr
 CAPSWRITER_QWEN_PRESET=default
-CAPSWRITER_QWEN_GGUF_SOURCE=musci-q4_k
+CAPSWRITER_QWEN_GGUF_SOURCE=https://huggingface.co/cstr/musci-asr-qwen-1019-GGUF/resolve/f508fc4f7fcc0b582631f0fb7fb616a47d86f927/musci-asr-qwen-1019-q4_k-imatrix.gguf
 CAPSWRITER_QWEN_GGUF_BACKEND=cuda
 CAPSWRITER_MODEL_IDLE_UNLOAD_SECONDS=0
 CAPSWRITER_INFERENCE_HARDWARE=auto
@@ -52,9 +52,11 @@ CAPSWRITER_GPU_BOOST_ENABLED=false
 CAPSWRITER_SETTINGS_ENABLE=false
 ```
 
-若 Portainer 已注入 `CAPSWRITER_QWEN_GGUF_SOURCE=musci-q8_0`，請將它改為
-`musci-q4_k` 或移除該變數以套用 Compose 預設。更新 Git Stack 時重新拉取
-Server 和 Web 映像並重建容器。首次啟動會下載約 1.61 GB 的新模型。
+此 URL 固定到 imatrix 檔案的發布版本。`musci-q4_k` 在 V3.0.1 映像指向普通 Q4_K，
+在合併 imatrix 變更後的映像則指向 imatrix。若 Portainer 已注入舊的
+`CAPSWRITER_QWEN_GGUF_SOURCE`，請改用上方固定 URL 或移除該變數以套用 Compose 預設。
+更新 Git Stack 時重新拉取 Server 和 Web 映像並重建容器。若尚未快取權重，
+首次啟動會下載約 1.61 GB 的模型。
 
 ## 網址與 Web
 
