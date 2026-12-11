@@ -4,7 +4,7 @@ The stack serves both Drama3 voices, `kanna` (Catalina) and `natsume` (Claudia),
 
 ## Deploy
 
-Use [`docker-compose.yml`](docker-compose.yml) on a Linux x86-64 host with Docker Engine 28 or later and the Compose plugin. Set `CATALINA_MODEL_KEY` to the existing Catalina age identity in the deployment manager's stack environment. CLI users can copy [`.env.example`](.env.example) to `.env`. [Existing identity (private)](https://github.com/DF-wu/df-voice-lab/releases/download/tts-v1-keys/M1-DEPLOYMENT-KEY.md)
+Use [`docker-compose.yml`](docker-compose.yml) on a Linux x86-64 host with Docker Engine 28 or later and the Compose plugin. Set `CATALINA_MODEL_KEY` to the existing Catalina age identity in the deployment manager's stack environment. CLI users can copy [`.env.example`](.env.example) to `.env`. [Copy the deployment key (private)](https://github.com/DF-wu/df-voice-lab/blob/master/README.md#catalina-部署金鑰)
 
 | GPU | Stack settings |
 | --- | --- |
