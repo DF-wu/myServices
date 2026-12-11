@@ -1,37 +1,64 @@
-# Catalina TTS on an NVIDIA GPU of the Turing generation or newer (RTX 20 series and later).
-# Tesla P4 and other Pascal GPUs: docker-compose.p4.yml. AMD RX 570: docker-compose.rx570.yml.
-# Needs the NVIDIA Container Toolkit. Guide: https://github.com/DF-wu/catalina-voice-lab-models
+# Catalina TTS with speech.cpp and Drama3. Build the local image on the Docker host first.
+# The RX 570 recipe uses this file as the base. See README.md for the P4 port.
 services:
   catalina-tts:
-    # M2-cuda follows the latest M2 release; M2.0-cuda stays on one release.
-    image: ghcr.io/df-wu/catalina-voice-lab-models:M2-cuda
-    pull_policy: always
+    image: df-voice-lab-speech:vulkan
+    pull_policy: never
     restart: unless-stopped
     init: true
     read_only: true
     cap_drop: [ALL]
+    # The model and voice files may be private to the host user who created them.
+    cap_add: [DAC_READ_SEARCH]
     security_opt: [no-new-privileges:true]
+    # speech.cpp enables its built-in page when it listens on loopback. Host networking
+    # keeps that listener reachable from the host and over an SSH tunnel.
+    network_mode: host
     environment:
-      # The age identity (AGE-SECRET-KEY-...). Installs the release on first start and
-      # the new archives of later patches; an installed release starts without it.
-      CATALINA_MODEL_KEY: ${CATALINA_MODEL_KEY:-}
-      # kanna (Catalina) or natsume (Claudia). Run one stack per voice.
-      CATALINA_MODEL: ${CATALINA_MODEL:-kanna}
-    # The API has no authentication, so publish it on loopback only.
-    ports:
-      - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
+      SPEECH_MODEL_DIR: /speech-cache
+      XDG_CACHE_HOME: /speech-cache
+    devices:
+      # Accept an index or GPU UUID from nvidia-ctk cdi list. CDI supplies the Vulkan ICD.
+      - "nvidia.com/gpu=${CATALINA_NVIDIA_DEVICE:-0}"
     volumes:
-      - data:/data
+      - type: bind
+        source: "${CATALINA_DRAMA3_MODEL_DIR:?Set CATALINA_DRAMA3_MODEL_DIR on the Docker host}"
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: "${CATALINA_DRAMA3_REFS_DIR:?Set CATALINA_DRAMA3_REFS_DIR on the Docker host}"
+        target: /refs
+        read_only: true
+        bind:
+          create_host_path: false
+      # Models fetched from the web page are cached separately from the startup assets.
+      - speech-cache:/speech-cache
     tmpfs:
       - /tmp:size=2g
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              device_ids: ["${CATALINA_NVIDIA_DEVICE:-0}"]
-              capabilities: [gpu]
+    command:
+      - serve
+      - /models/Drama-35B-A3B-v3-Q4_K.gguf
+      - --host
+      - 127.0.0.1
+      - --port
+      - "${CATALINA_TTS_PORT:-8000}"
+      - --device
+      - Vulkan0
+      - --threads
+      - "${CATALINA_DRAMA3_THREADS:-8}"
+      # Both voices share the same model. Select either by name in Speak or in the API.
+      - --add-voice
+      - kanna=/refs/kanna.voice.gguf
+      - --add-voice
+      - natsume=/refs/natsume.voice.gguf
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:${CATALINA_TTS_PORT:-8000}/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
 
 volumes:
-  # The installed release, about 6 GiB. Keep it to restart without downloading again.
-  data:
+  speech-cache:

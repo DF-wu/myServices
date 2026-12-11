@@ -1,40 +1,5 @@
-# Catalina TTS on a Tesla P4 or another NVIDIA Pascal GPU (compute capability 6.x).
-# RTX 20 series and newer: docker-compose.yml. AMD RX 570: docker-compose.rx570.yml.
-# Needs the NVIDIA Container Toolkit. Guide: https://github.com/DF-wu/catalina-voice-lab-models
-services:
-  catalina-tts:
-    # M2-p4 follows the latest M2 release; M2.0-p4 stays on one release.
-    image: ghcr.io/df-wu/catalina-voice-lab-models:M2-p4
-    pull_policy: always
-    restart: unless-stopped
-    init: true
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    environment:
-      # The age identity (AGE-SECRET-KEY-...). Installs the release on first start and
-      # the new archives of later patches; an installed release starts without it.
-      CATALINA_MODEL_KEY: ${CATALINA_MODEL_KEY:-}
-      # kanna (Catalina) or natsume (Claudia). Run one stack per voice.
-      CATALINA_MODEL: ${CATALINA_MODEL:-kanna}
-      # fp16 needs about 2.3-2.5 GiB of GPU memory and fits beside other work on an 8 GB card.
-      # On an otherwise idle card, fp32 is about 10% faster and needs 4.3-4.7 GiB.
-      CATALINA_PRECISION: ${CATALINA_PRECISION:-fp16}
-    # Published on all interfaces for clients on other hosts; the API has no authentication.
-    ports:
-      - "${CATALINA_TTS_PORT:-58000}:8000"
-    volumes:
-      - data:/data
-    tmpfs:
-      - /tmp:size=2g
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              device_ids: ["${CATALINA_NVIDIA_DEVICE:-0}"]
-              capabilities: [gpu]
-
-volumes:
-  # The installed release, about 6 GiB. Keep it to restart without downloading again.
-  data:
+# Compatibility entry point for the Tesla P4 recipe.
+# Set CATALINA_TTS_PORT=58000 to retain the old port. Confirm Vulkan and free VRAM
+# before moving an M2 P4 stack to Drama3.
+include:
+  - docker-compose.yml
