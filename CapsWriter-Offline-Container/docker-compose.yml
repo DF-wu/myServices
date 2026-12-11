@@ -41,7 +41,7 @@ services:
 
       # Musci Q4_K imatrix 透過 Server 映像內的 CrispASR CUDA 12 執行庫使用 P4。
       # 明確設為空字串可切回官方分離式 Qwen，套用下方的 P4 CUDA 11.8 設定。
-      CAPSWRITER_QWEN_GGUF_SOURCE: ${CAPSWRITER_QWEN_GGUF_SOURCE-musci-q4_k}
+      CAPSWRITER_QWEN_GGUF_SOURCE: ${CAPSWRITER_QWEN_GGUF_SOURCE-https://huggingface.co/cstr/musci-asr-qwen-1019-GGUF/resolve/f508fc4f7fcc0b582631f0fb7fb616a47d86f927/musci-asr-qwen-1019-q4_k-imatrix.gguf}
       CAPSWRITER_QWEN_GGUF_BACKEND: ${CAPSWRITER_QWEN_GGUF_BACKEND:-cuda}
       # 0 讓模型常駐顯存。
       CAPSWRITER_MODEL_IDLE_UNLOAD_SECONDS: ${CAPSWRITER_MODEL_IDLE_UNLOAD_SECONDS:-0}
