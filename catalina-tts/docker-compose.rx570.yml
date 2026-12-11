@@ -1,34 +1,8 @@
-# Catalina TTS on an AMD RX 570 through Vulkan; the GPT runs on 8 CPU threads.
-# NVIDIA GPUs: docker-compose.yml or docker-compose.p4.yml. Guide: https://github.com/DF-wu/catalina-voice-lab-models
+# Load after docker-compose.yml. RADV needs only the selected amdgpu render node.
 services:
   catalina-tts:
-    # M2-rx570 follows the latest M2 release; M2.0-rx570 stays on one release.
-    image: ghcr.io/df-wu/catalina-voice-lab-models:M2-rx570
-    pull_policy: always
-    restart: unless-stopped
-    init: true
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    environment:
-      # The age identity (AGE-SECRET-KEY-...). Installs the release on first start and
-      # the new archives of later patches; an installed release starts without it.
-      CATALINA_MODEL_KEY: ${CATALINA_MODEL_KEY:-}
-      # kanna (Catalina) or natsume (Claudia). Run one stack per voice.
-      CATALINA_MODEL: ${CATALINA_MODEL:-kanna}
-    # The API has no authentication, so publish it on loopback only.
-    ports:
-      - "127.0.0.1:${CATALINA_TTS_PORT:-8000}:8000"
-    volumes:
-      - data:/data
-    tmpfs:
-      - /tmp:size=2g
-    # The RX 570 render node, and its group ID from: stat -Lc %g /dev/dri/renderD128
-    devices:
+    image: df-voice-lab-speech:vulkan-rx570
+    devices: !override
       - "${CATALINA_RX570_RENDER:-/dev/dri/renderD128}:/dev/dri/renderD128"
-    group_add:
-      - "${CATALINA_RX570_GID:?Set CATALINA_RX570_GID to the group ID of the render node}"
-
-volumes:
-  # The installed release, about 6 GiB. Keep it to restart without downloading again.
-  data:
+    environment:
+      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/radeon_icd.json
