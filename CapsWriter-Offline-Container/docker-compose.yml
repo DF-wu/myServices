@@ -39,9 +39,9 @@ services:
       # qwen preset: default | low_vram_gpu | cpu_only
       CAPSWRITER_QWEN_PRESET: ${CAPSWRITER_QWEN_PRESET-default}
 
-      # Musci Q8_0 透過 Server 映像內的 CrispASR CUDA 12 執行庫使用 P4。
+      # Musci Q4_K imatrix 透過 Server 映像內的 CrispASR CUDA 12 執行庫使用 P4。
       # 明確設為空字串可切回官方分離式 Qwen，套用下方的 P4 CUDA 11.8 設定。
-      CAPSWRITER_QWEN_GGUF_SOURCE: ${CAPSWRITER_QWEN_GGUF_SOURCE-musci-q8_0}
+      CAPSWRITER_QWEN_GGUF_SOURCE: ${CAPSWRITER_QWEN_GGUF_SOURCE-musci-q4_k}
       CAPSWRITER_QWEN_GGUF_BACKEND: ${CAPSWRITER_QWEN_GGUF_BACKEND:-cuda}
       # 0 讓模型常駐顯存。
       CAPSWRITER_MODEL_IDLE_UNLOAD_SECONDS: ${CAPSWRITER_MODEL_IDLE_UNLOAD_SECONDS:-0}

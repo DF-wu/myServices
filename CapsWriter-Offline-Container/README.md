@@ -36,13 +36,13 @@ Portainer 即使不載入 repo 的 `.env`，仍會使用這些主檔預設。
 API key 使用現有 `DF_API_KEY` 或 `CAPSWRITER_HTTP_API_KEY`；實際秘密只由 Portainer 注入。
 `CAPSWRITER_SERVER_IMAGE` 和 `CAPSWRITER_WEB_IMAGE` 分別指定要拉取的映像。
 自 [V3.0.1](https://github.com/DF-wu/CapsWriter-Offline-Container/releases/tag/fork-v3.0.1) 起，
-Server 的 `latest` 已內含 CrispASR CUDA 12 執行庫。預設以 Tesla P4 執行 Musci Q8_0，
+Server 的 `latest` 已內含 CrispASR CUDA 12 執行庫。預設以 Tesla P4 執行 `musci-asr-qwen-1019-q4_k-imatrix.gguf`，
 閒置時保留模型。明確設 `CAPSWRITER_QWEN_GGUF_SOURCE=` 可切回官方分離式 Qwen。
 
 ```dotenv
 CAPSWRITER_MODEL_TYPE=qwen_asr
 CAPSWRITER_QWEN_PRESET=default
-CAPSWRITER_QWEN_GGUF_SOURCE=musci-q8_0
+CAPSWRITER_QWEN_GGUF_SOURCE=musci-q4_k
 CAPSWRITER_QWEN_GGUF_BACKEND=cuda
 CAPSWRITER_MODEL_IDLE_UNLOAD_SECONDS=0
 CAPSWRITER_INFERENCE_HARDWARE=auto
@@ -52,7 +52,9 @@ CAPSWRITER_GPU_BOOST_ENABLED=false
 CAPSWRITER_SETTINGS_ENABLE=false
 ```
 
-在 Portainer 更新 Git Stack，重新拉取 Server 和 Web 映像並重建容器。
+若 Portainer 已注入 `CAPSWRITER_QWEN_GGUF_SOURCE=musci-q8_0`，請將它改為
+`musci-q4_k` 或移除該變數以套用 Compose 預設。更新 Git Stack 時重新拉取
+Server 和 Web 映像並重建容器。首次啟動會下載約 1.61 GB 的新模型。
 
 ## 網址與 Web
 
