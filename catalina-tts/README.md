@@ -25,6 +25,16 @@ speech.cpp serves its built-in page in loopback mode. This recipe listens on `0.
 
 ## Use the API
 
+| Client field | Value |
+| --- | --- |
+| Base URL | `http://<docker-host>:8000/v1` or the existing reverse proxy URL ending in `/v1` |
+| API key | Leave blank for direct access, or enter `unused` if the client requires a value. Use the reverse proxy's API key when it enforces authentication. |
+| Model ID | `drama-3` |
+| Voice | `kanna` (Catalina) or `natsume` (Claudia) |
+| Response format | `wav` for a complete file or `pcm` with `stream_format: "sse"` for SSE |
+
+The stack starts speech.cpp with `--cors-origin '*'` so browser clients can call the API from any origin. `CATALINA_MODEL_KEY` unlocks the voice files during installation. [speech.cpp server options](https://github.com/nyosegawa/speech.cpp/blob/HEAD/docs/server.md#access)
+
 ```sh
 base=http://docker-host:8000
 curl -fsS "$base/health"

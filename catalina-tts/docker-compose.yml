@@ -1,4 +1,11 @@
 # NVIDIA CDI is the default. For RX 570 select the rx570 image and its render node.
+# Speech API client settings
+# Base URL  http://<docker-host>:8000/v1 or your reverse proxy URL ending in /v1
+# API key   Leave blank for direct access. Use "unused" if your client requires a value.
+#           If your reverse proxy enforces authentication, use its API key instead.
+# Model ID  drama-3
+# Voice     kanna (Catalina) or natsume (Claudia)
+# Format    wav for a complete file. Use pcm and stream_format=sse for SSE.
 services:
   catalina-tts:
     image: ghcr.io/df-wu/catalina-voice-lab-models:drama3-${CATALINA_DRAMA3_VARIANT:-nvidia}
@@ -27,6 +34,8 @@ services:
       - 0.0.0.0
       - --port
       - "8000"
+      - --cors-origin
+      - "*"
       - --device
       - Vulkan0
       - --threads
