@@ -9,7 +9,7 @@ services:
     read_only: true
     cap_drop: [ALL]
     # The model and voice files may be private to the host user who created them.
-    cap_add: [DAC_READ_SEARCH]
+    cap_add: [DAC_OVERRIDE]
     security_opt: [no-new-privileges:true]
     # speech.cpp enables its built-in page when it listens on loopback. Host networking
     # keeps that listener reachable from the host and over an SSH tunnel.
