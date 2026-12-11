@@ -25,7 +25,7 @@ speech.cpp serves its built-in page in loopback mode. This recipe listens on `0.
 
 ## Select a model
 
-Set `CATALINA_MODEL_ID` in the stack environment and redeploy. It defaults to `drama-3`. Use a name or a `NAME:TYPE` value from the catalog, such as `qwen3-tts-0.6b:q4_k`. To list the catalog in the image, run:
+Set `CATALINA_MODEL_ID` in the stack environment and redeploy. It defaults to `drama-3:q4_k`. Use a name or a `NAME:TYPE` value from the catalog, such as `qwen3-tts-0.6b:q4_k`. To list the catalog in the image, run:
 
 ```sh
 docker compose run --rm --no-deps --entrypoint speech catalina-tts models

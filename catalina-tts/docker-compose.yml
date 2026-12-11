@@ -20,7 +20,7 @@ services:
       - "${CATALINA_TTS_BIND:-0.0.0.0}:${CATALINA_TTS_PORT:-8000}:8000"
     environment:
       # Catalog NAME or NAME:TYPE from speech models.
-      CATALINA_MODEL_ID: ${CATALINA_MODEL_ID:-drama-3}
+      CATALINA_MODEL_ID: ${CATALINA_MODEL_ID:-drama-3:q4_k}
       # Existing age identity for the first installation of the Drama3 voices.
       CATALINA_MODEL_KEY: ${CATALINA_MODEL_KEY:-}
     devices:
