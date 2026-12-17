@@ -33,10 +33,18 @@ before startup runs migrations.
    characters without `$`. Every start validates it, but only initial creation of
    `muxadmin` uses it. Change the password after first login. Editing the file
    does not reset the account.
-5. Set both [Portainer stack Environment variables](portainer.env.example).
-   Reuse the database password from step 2. One Redis password covers the server,
-   health check and gateway. Keep passwords out of URLs. Restrict access to Portainer,
-   Docker metadata and rendered Compose output, including Redis command arguments.
+5. Use the MuxRelay section of [ChatStack/.env](../.env) as a template. Git supplies
+   blank entries. Set `MUXRELAY_DATABASE_PASSWORD` to the password from step 2 and
+   `MUXRELAY_REDIS_PASSWORD` to the independent Redis password in Portainer's stack
+   Environment. If importing a private copy, import only the MuxRelay entries to avoid
+   overwriting existing settings with unrelated blanks. Never commit populated files.
+   Compose rejects missing or empty passwords. Leave `MUXRELAY_DATABASE_URL` blank
+   for the shared database. Keep passwords out of URLs and leave all four store
+   strings empty in the private `config.yaml`. The gateway reads them from its environment.
+
+The Redis server, health check and gateway use the same Redis password. Restrict
+access to Portainer, Docker metadata and rendered Compose output, including Redis
+command arguments.
 
 ## Operations and recovery
 
