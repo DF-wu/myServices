@@ -1300,12 +1300,12 @@ services:
     init: true
     stop_grace_period: 75s
     depends_on:
-      chatstack-postgres17-pgvector:
+      chatstack-postgres-pgvector:
         condition: service_started
       muxrelay-redis:
         condition: service_healthy
     environment:
-      MUXRELAY_DATABASE_URL: "${MUXRELAY_DATABASE_URL:-postgres://muxrelay@chatstack-postgres17-pgvector:5432/muxrelay}"
+      MUXRELAY_DATABASE_URL: "${MUXRELAY_DATABASE_URL:-postgres://muxrelay@chatstack-postgres-pgvector:5432/muxrelay}"
       MUXRELAY_DATABASE_PASSWORD: "${MUXRELAY_DATABASE_PASSWORD:?Set MUXRELAY_DATABASE_PASSWORD in Portainer}"
       MUXRELAY_REDIS_URL: redis://muxrelay-redis:6379/0
       MUXRELAY_REDIS_PASSWORD: "${MUXRELAY_REDIS_PASSWORD:?Set MUXRELAY_REDIS_PASSWORD in Portainer}"
