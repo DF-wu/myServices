@@ -1,0 +1,48 @@
+schema_version: 1
+
+host:
+  timezone: Asia/Taipei
+  worker_shutdown_timeout_seconds: 30
+  listen:
+    host: '0.0.0.0'
+    port: 8080
+  runtime_data_dir: /app/.runtime/data
+  logging:
+    level: info
+    stdout: true
+    oauth_recovery: false
+    request_dump: false
+    file:
+      enabled: true
+      directory: /app/.runtime/logs
+      retention_days: 7
+      max_file_size_mb: 20
+
+# The gateway replaces these required strings from its environment before validation.
+store:
+  database:
+    url: ''
+    password: ''
+  redis:
+    url: ''
+    password: ''
+
+admin:
+  session_ttl_minutes: 10080
+  session_absolute_ttl_minutes: 43200
+  default_username: muxadmin
+  # Set a strong initial password in the private host copy. Keep it valid on restart.
+  default_password: ''
+
+api:
+  asset_directory: /app/web/dist
+  cors_allowed_origins: []
+  request_timeout_seconds: null
+  request_id_header: x-request-id
+  trusted_proxies: []
+  client_ip_header: x-forwarded-for
+
+# Match the upstream template. Set residency to null to omit the header.
+openai:
+  residency: us
+  account_routing_override: null
