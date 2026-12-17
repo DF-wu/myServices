@@ -17,7 +17,7 @@ helper 不連網、不啟動容器；檔案權限為 `0600`，已有檔案時拒
 填完檔案中的空白欄位，再加入**既有 ChatStack** 的 Portainer Environment，保留原本其他服務的變數。完整欄位見 [compose.env.example](compose.env.example)：
 
 - `LOBEHUB_APP_URL`：應用程式對外 HTTPS 網址。
-- `LOBEHUB_POSTGRES_PASSWORD`：專用 `lobehub` 資料庫密碼。資料庫網址已直接使用同 stack 的 `chatstack-postgres17-pgvector:5432/lobehub`，不必另填 URL。helper 產生的是 URI-safe 十六進位密碼。
+- `LOBEHUB_POSTGRES_PASSWORD`：專用 `lobehub` 資料庫密碼。資料庫網址已直接使用同 stack 的 `chatstack-postgres-pgvector:5432/lobehub`，不必另填 URL。helper 產生的是 URI-safe 十六進位密碼。
 - Redis 已直接設定 `redis://chatstack-unified-redis:6379/9`，不必另填 URL；DB **9** 須保留給 LobeHub。
 - `LOBEHUB_NEWAPI_API_KEY`：專用 client token；模型 API 已直接設定 `http://new-api:3000`，不必另填 URL。預設模型為 `deepseek-v4-flash`，可用 `LOBEHUB_CHAT_MODEL` 更改；先確認 token 的 group／額度可用該模型。
 - `LOBEHUB_S3_ENDPOINT`、`LOBEHUB_S3_BUCKET` 及兩個 S3 keys：現有 OpenList S3 設定。endpoint 必須讓瀏覽器連得到；若既有反代已將根路徑轉入 OpenList S3，請勿重複附加該路徑或 bucket。
