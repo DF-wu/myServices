@@ -4,11 +4,12 @@ Run one gateway and a dedicated, password-protected Redis on the default network
 Neither service publishes a port. MuxRelay requires Redis authentication, so this
 keeps shared Valkey unchanged.
 
-The official `latest` image follows successful [main builds](https://github.com/Gululu8023/muxrelay/blob/main/deploy/README.md)
-for Linux amd64. At review, its revision matched [v1.4.0](https://github.com/Gululu8023/muxrelay/releases/tag/v1.4.0).
-The only subsequent main change updated release metadata. Check the
+[Upstream](https://github.com/Gululu8023/muxrelay/blob/main/deploy/README.md) builds
+`latest` from `main` for Linux amd64. At review, the Compose and configuration
+templates on `main` matched [v1.4.0](https://github.com/Gululu8023/muxrelay/releases/tag/v1.4.0).
+The tag can move independently of this stack. Check the
 [upstream template](https://github.com/Gululu8023/muxrelay/blob/main/deploy/config.example.yaml)
-and pending migrations before pulling a newer build. The tag can advance independently of this stack.
+and pending migrations before pulling a newer build.
 
 ## Before merging
 
@@ -20,10 +21,9 @@ before startup runs migrations.
 1. Generate three independent passwords privately with `openssl rand -hex 24`.
    Database and Redis passwords must be 16–128 bytes without control characters.
 2. For a fresh database, run `psql -X -d postgres -f bootstrap.sql` once as a cluster
-   administrator on PostgreSQL 17. Enter the database password at the prompt.
-   [The script](bootstrap.sql) uses the pristine `template0` to bypass a collation
-   version mismatch in `template1`. It leaves both templates unchanged. The database
-   uses UTC and the gateway uses Asia/Taipei.
+   administrator on the shared PostgreSQL 18 cluster. Enter the database password at the prompt.
+   [The script](bootstrap.sql) creates a clean database from `template0` without
+   modifying either template. The database uses UTC and the gateway uses Asia/Taipei.
 3. Under ChatStack's application data directory, create `muxrelay/`. Install
    [config.example.yaml](config.example.yaml) there as `config.yaml` (root, group 10001,
    mode 0640). Create `data/` and `logs/` owned by 10001:10001 with mode 0700.
@@ -48,10 +48,11 @@ Redis disables AOF and automatic snapshots. A tmpfs mount keeps `/data` ephemera
 Restarts reset sign-in sessions, cooldowns and affinity. Lost active leases may
 cancel requests, and in-flight OAuth exchanges may require reauthorization.
 
-The planned PostgreSQL 18 upgrade is separate. The reviewed image includes
-`pg_dump` 18. If the database service is renamed, update both `muxrelay.depends_on`
-and the default database URL. An optional `MUXRELAY_DATABASE_URL` override changes
-the connection only. A stale dependency still fails Compose validation.
+The gateway depends on `chatstack-postgres-pgvector` (PostgreSQL 18) and uses
+that host by default. The reviewed image includes `pg_dump` 18. If the service
+is renamed, update both `muxrelay.depends_on` and the default database URL.
+An optional `MUXRELAY_DATABASE_URL` override changes only the connection.
+A stale dependency still fails Compose validation.
 
 ## Upgrading from v1.3.0
 
