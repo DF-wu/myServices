@@ -296,12 +296,12 @@
         siteMonitor: "http://status.dfder.tw"
 
 - AI & LLM:
-    - chatstack-postgres17-pgvector:
-        id: ai-llm-chatstack-postgres17-pgvector
+    - chatstack-postgres-pgvector:
+        id: ai-llm-chatstack-postgres-pgvector
         icon: mdi-docker
-        description: "Docker: chatstack/chatstack-postgres17-pgvector (pgvector/pgvector:pg17)"
+        description: "Docker: chatstack/chatstack-postgres-pgvector (pgvector/pgvector:pg17)"
         server: local-docker
-        container: "chatstack-postgres17-pgvector"
+        container: "chatstack-postgres-pgvector"
         showStats: true
     - chatstack-unified-redis:
         id: ai-llm-chatstack-unified-redis

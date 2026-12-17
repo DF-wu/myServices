@@ -11,7 +11,7 @@
 set -euo pipefail
 
 CHANNEL_ID="${CHANNEL_ID:-316}"
-PG_CONTAINER="${PG_CONTAINER:-chatstack-postgres17-pgvector}"
+PG_CONTAINER="${PG_CONTAINER:-chatstack-postgres-pgvector}"
 PG_DB="${PG_DB:-veloera_db}"
 NEWAPI_CONTAINER="${NEWAPI_CONTAINER:-new-api}"
 SWITCHER_CONTAINER="${SWITCHER_CONTAINER:-cline-pass-switcher}"
