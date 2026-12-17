@@ -492,7 +492,7 @@ services:
   # remember the different postgres version is not compatible
   chatstack-postgres17-pgvector:
     restart: unless-stopped
-    image: pgvector/pgvector:pg18
+    image: pgvector/pgvector:pg17
     ports:
       - 43020:5432
     user: 3000:3000
@@ -503,7 +503,7 @@ services:
       # init db name.
       POSTGRES_DB: openwebui_db
     volumes:
-      - /mnt/appdata/ChatStack/postgresql:/var/lib/postgresql
+      - /mnt/appdata/ChatStack/postgres:/var/lib/postgresql/data
 
 
   # 還在評估
