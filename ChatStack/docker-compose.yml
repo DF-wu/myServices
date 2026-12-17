@@ -1274,6 +1274,59 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  muxrelay-redis:
+    image: redis:latest
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "no"
+      - --save
+      - ""
+      - --requirepass
+      - "${MUXRELAY_REDIS_PASSWORD:?Set MUXRELAY_REDIS_PASSWORD in Portainer}"
+    environment:
+      REDISCLI_AUTH: "${MUXRELAY_REDIS_PASSWORD:?Set MUXRELAY_REDIS_PASSWORD in Portainer}"
+    tmpfs: ["/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  muxrelay:
+    image: ghcr.io/gululu8023/muxrelay:latest
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 75s
+    depends_on:
+      chatstack-postgres-pgvector:
+        condition: service_started
+      muxrelay-redis:
+        condition: service_healthy
+    environment:
+      MUXRELAY_DATABASE_URL: "${MUXRELAY_DATABASE_URL:-postgres://muxrelay@chatstack-postgres-pgvector:5432/muxrelay}"
+      MUXRELAY_DATABASE_PASSWORD: "${MUXRELAY_DATABASE_PASSWORD:?Set MUXRELAY_DATABASE_PASSWORD in Portainer}"
+      MUXRELAY_REDIS_URL: redis://muxrelay-redis:6379/0
+      MUXRELAY_REDIS_PASSWORD: "${MUXRELAY_REDIS_PASSWORD:?Set MUXRELAY_REDIS_PASSWORD in Portainer}"
+    volumes:
+      - type: bind
+        source: /mnt/appdata/ChatStack/muxrelay/config.yaml
+        target: /app/deploy/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/appdata/ChatStack/muxrelay/data
+        target: /app/.runtime/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/appdata/ChatStack/muxrelay/logs
+        target: /app/.runtime/logs
+        bind:
+          create_host_path: false
+
 networks:
   # Only Open WebUI and its terminal share this bridge. Outbound access is enabled
   # for package installs; this is not an outbound firewall or a per-user sandbox.
