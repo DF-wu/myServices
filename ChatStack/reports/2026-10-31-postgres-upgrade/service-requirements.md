@@ -222,7 +222,7 @@ rtk proxy smart-search fetch '下列精確官方 URL' --format json --output res
 rtk proxy smart-search providers status --format json --output research/evidence/service-provider-status.json
 rtk proxy docker inspect （僅擷取 image／指定 metadata 與去憑證設定）
 rtk proxy docker exec open-webui-ollama python -c 'importlib.metadata 版本查詢'
-rtk proxy docker exec chatstack-postgres17-pgvector postgres --version
+rtk proxy docker exec chatstack-postgres-pgvector postgres --version
 ```
 
 本地 compose 來源：`/home/df/workspace/myServices/ChatStack/docker-compose.yml`，只經 whitelist 擷取依賴拓撲與去憑證資料庫設定。報告未重印該檔案全文。

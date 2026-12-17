@@ -16,7 +16,7 @@
 # - 43002 | open-webui
 # - 43003 | sillytavern
 # - 43004 | astrbot
-# - 43020 | chatstack-postgres17-pgvector
+# - 43020 | chatstack-postgres-pgvector
 # - 43056 | claude-code-router
 # - 43062 | sub2api
 # - 43063 | infinite-canvas
@@ -54,7 +54,7 @@ services:
       - TZ=Asia/Taipei
 
       # Store Open WebUI data in the shared PostgreSQL + pgvector database.
-      - DATABASE_URL=postgresql://postgres:postgres@chatstack-postgres17-pgvector:5432/openwebui_db
+      - DATABASE_URL=postgresql://postgres:postgres@chatstack-postgres-pgvector:5432/openwebui_db
       - VECTOR_DB=pgvector
 
       - ENABLE_WEBSOCKET_SUPPORT=true
@@ -215,7 +215,7 @@ services:
       - "59998:9998"
     depends_on:
       # 依賴 PostgreSQL 數據庫
-      - chatstack-postgres17-pgvector
+      - chatstack-postgres-pgvector
 
   # ollama:
   #     image: ollama/ollama
@@ -282,12 +282,12 @@ services:
       - BATCH_UPDATE_ENABLED=true
       - ERROR_LOG_ENABLED=true # 是否启用错误日志记录 (Whether to enable error log recording)
       # migrate to postgres from sqlite
-      - SQL_DSN=postgres://postgres:postgres@chatstack-postgres17-pgvector:5432/veloera_db?sslmode=disable
+      - SQL_DSN=postgres://postgres:postgres@chatstack-postgres-pgvector:5432/veloera_db?sslmode=disable
 
     depends_on:
       chatstack-unified-redis:
         condition: service_started
-      chatstack-postgres17-pgvector:
+      chatstack-postgres-pgvector:
         condition: service_started
     healthcheck:
       test:
@@ -375,7 +375,7 @@ services:
 
       # use existing ChatStack Postgres (pg17)
       # NOTE: you must create DB first (once): CREATE DATABASE sub2api;
-      - DATABASE_HOST=chatstack-postgres17-pgvector
+      - DATABASE_HOST=chatstack-postgres-pgvector
       - DATABASE_PORT=5432
       - DATABASE_USER=postgres
       - DATABASE_PASSWORD=postgres
@@ -397,7 +397,7 @@ services:
       - SECURITY_URL_ALLOWLIST_ALLOW_PRIVATE_HOSTS=true
       - SECURITY_URL_ALLOWLIST_ALLOW_INSECURE_HTTP=true
     depends_on:
-      chatstack-postgres17-pgvector:
+      chatstack-postgres-pgvector:
         condition: service_started
       chatstack-unified-redis:
         condition: service_healthy
@@ -425,12 +425,12 @@ services:
       - JWT_SECRET=${INFINITE_CANVAS_JWT_SECRET:-dfdfdfdfdfdfdfdfdfdfdfdfdfdfdfdf}
       - JWT_EXPIRE_HOURS=168
       - STORAGE_DRIVER=postgres
-      - DATABASE_DSN=postgres://postgres:postgres@chatstack-postgres17-pgvector:5432/infinite_canvas?sslmode=disable
+      - DATABASE_DSN=postgres://postgres:postgres@chatstack-postgres-pgvector:5432/infinite_canvas?sslmode=disable
       - PUBLIC_BASE_URL=${INFINITE_CANVAS_PUBLIC_BASE_URL:-http://example.com}
       - NEXT_PUBLIC_DOC_URL=https://docs.canvas.best
       - TZ=Asia/Taipei
     depends_on:
-      chatstack-postgres17-pgvector:
+      chatstack-postgres-pgvector:
         condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/login"]
@@ -490,13 +490,13 @@ services:
   #     retries: 3
 
   # remember the different postgres version is not compatible
-  chatstack-postgres17-pgvector:
+  chatstack-postgres-pgvector:
     restart: unless-stopped
     image: pgvector/pgvector:pg18
     ports:
       - 43020:5432
     user: 3000:3000
-    container_name: chatstack-postgres17-pgvector
+    container_name: chatstack-postgres-pgvector
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -625,11 +625,11 @@ services:
   #   ports:
   #     - 43021:3000
   #   environment:
-  #     - POSTGRES_URI=postgresql://postgres:postgres@chatstack-postgres17-pgvector:5432/js_llmcord_rag?sslmode=disable
+  #     - POSTGRES_URI=postgresql://postgres:postgres@chatstack-postgres-pgvector:5432/js_llmcord_rag?sslmode=disable
   #     - OPENAI_API_KEY=${DC_OPENAI_KEY} # for embedding search
   #     - OPENAI_API_BASE_URL=http://new-api:3000/v1
   #   depends_on:
-  #     - chatstack-postgres17-pgvector
+  #     - chatstack-postgres-pgvector
 
   # SearXNG candidates and Redis integration notes.
   # another choice : https://searx.perennialte.ch/
@@ -1167,7 +1167,7 @@ services:
       APP_URL: ${LOBEHUB_APP_URL:?Set the public HTTPS application URL}
       INTERNAL_APP_URL: http://127.0.0.1:3210
       DATABASE_DRIVER: node
-      DATABASE_URL: postgresql://lobehub:${LOBEHUB_POSTGRES_PASSWORD:?Set the dedicated lobehub database password}@chatstack-postgres17-pgvector:5432/lobehub
+      DATABASE_URL: postgresql://lobehub:${LOBEHUB_POSTGRES_PASSWORD:?Set the dedicated lobehub database password}@chatstack-postgres-pgvector:5432/lobehub
       # This shared pgvector image has no pg_search. The upstream default would fail startup.
       FTS_SEARCH_PROVIDER: pg_like
       REDIS_URL: redis://chatstack-unified-redis:6379/9
@@ -1211,7 +1211,7 @@ services:
       DEVICE_GATEWAY_PUBLIC_URL: ${LOBEHUB_DEVICE_GATEWAY_URL:?Set the public HTTPS Device Gateway URL}
       DEVICE_GATEWAY_SERVICE_TOKEN: ${LOBEHUB_GATEWAY_SERVICE_TOKEN:?Generate LOBEHUB_GATEWAY_SERVICE_TOKEN}
     depends_on:
-      chatstack-postgres17-pgvector:
+      chatstack-postgres-pgvector:
         condition: service_started
       chatstack-unified-redis:
         condition: service_healthy
