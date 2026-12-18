@@ -1299,6 +1299,8 @@ services:
     restart: unless-stopped
     init: true
     stop_grace_period: 75s
+    ports:
+      - "${MUXRELAY_BIND_IP:-127.0.0.1}:43072:8080"
     depends_on:
       chatstack-postgres-pgvector:
         condition: service_started
