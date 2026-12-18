@@ -1,8 +1,7 @@
 # MuxRelay in ChatStack
 
 Run one gateway and a dedicated, password-protected Redis on the default network.
-Neither service publishes a port. MuxRelay requires Redis authentication, so this
-keeps shared Valkey unchanged.
+Only the gateway publishes a port. Redis stays internal and shared Valkey is unchanged.
 
 [Upstream](https://github.com/Gululu8023/muxrelay/blob/main/deploy/README.md) builds
 `latest` from `main` for Linux amd64. At review, the Compose and configuration
@@ -48,8 +47,13 @@ command arguments.
 
 ## Operations and recovery
 
-Use a trusted route to `muxrelay:8080` on the default network. The UI is at `/` and
-sign-in at `/login`. The image probes `/healthz` with a five-minute startup allowance.
+Leave `MUXRELAY_BIND_IP` blank for loopback and open `http://127.0.0.1:43072/login`
+on the host. For LAN access, set it to the host's private LAN address in Portainer's
+stack Environment and open `http://<LAN-IP>:43072/login`. The same port exposes
+the API and the UI, so restrict access to trusted clients.
+
+The internal endpoint remains `muxrelay:8080` on the default network.
+The image probes `/healthz` with a five-minute startup allowance.
 Wait for `GET /readyz` to return 204 before routing traffic.
 
 Redis disables AOF and automatic snapshots. A tmpfs mount keeps `/data` ephemeral.
