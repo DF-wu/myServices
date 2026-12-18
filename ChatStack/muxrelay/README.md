@@ -47,10 +47,21 @@ command arguments.
 
 ## Operations and recovery
 
-Leave `MUXRELAY_BIND_IP` blank for loopback and open `http://127.0.0.1:43072/login`
-on the host. For LAN access, set it to the host's private LAN address in Portainer's
-stack Environment and open `http://<LAN-IP>:43072/login`. The same port exposes
-the API and the UI, so restrict access to trusted clients.
+Leave `MUXRELAY_BIND_IP` blank for loopback (the default). For remote sign-in,
+prefer HTTPS through a trusted reverse proxy, an encrypted VPN, or an SSH tunnel.
+With the loopback default, run this on the client and open
+`http://127.0.0.1:43072/login` there while the tunnel is active.
+
+```sh
+ssh -N -L 127.0.0.1:43072:127.0.0.1:43072 user@host
+```
+
+For direct LAN access, set `MUXRELAY_BIND_IP` to the host's private LAN address
+in Portainer's stack Environment. The UI and API share port 43072. Binding to a
+LAN address does not limit which clients can connect. Restrict access separately.
+HTTP does not encrypt passwords, API tokens, or session traffic. Use direct
+HTTP only if you trust the entire network path. Sign in at
+`http://<LAN-IP>:43072/login`.
 
 The internal endpoint remains `muxrelay:8080` on the default network.
 The image probes `/healthz` with a five-minute startup allowance.
