@@ -1,133 +1,106 @@
 # CapsWriter-Offline-Container
 
-供 axolotl 的 Portainer Git Stack 使用，對齊
-[CapsWriter master `746c8a04dcce483c8731fa58ae62254c7625ce29`](https://github.com/DF-wu/CapsWriter-Offline-Container/commit/746c8a04dcce483c8731fa58ae62254c7625ce29)
-（2026-11-01）。目前的 V3 部署使用單一 `docker-compose.yml`，Server 和 Web 都直接拉取 GHCR `latest`。
+This recipe follows [fork-v4.0.0](https://github.com/DF-wu/CapsWriter-Offline-Container/releases/tag/fork-v4.0.0)
+(`a9580edc`). Server and standalone Web both pull GHCR `latest` with
+`pull_policy: always`. Server also serves an integrated console.
 
-## 2026-11-01 的 V2 部署紀錄
+## Single-file Git deployment
 
-- GPU 0：Tesla P4、7680 MiB，driver `580.196.07`，UUID
-  `GPU-82dd964b-0c4c-78d4-8bd3-f7067e8cb29f`。
-- Portainer stack `capswriter`（ID `299`）；保留原服務名稱、LAN 埠、API key 引用、
-  NVIDIA reservation、16 threads、模型／logs volumes 與熱詞掛載。
-- 本輪更新前，線上映像 revision 為 `54e6b88`，P4 旗標已為 `true`；日誌確認
-  `selected llama backend: cuda` 與 `CUDA decoder devices verified: CUDA0, CPU`。
-- 使用既有 `latest` 策略，兩個服務均為 `pull_policy: always`。上游
-  [server publish](https://github.com/DF-wu/CapsWriter-Offline-Container/actions/runs/41290168386)、
-  [Web publish](https://github.com/DF-wu/CapsWriter-Offline-Container/actions/runs/41290168385)、
-  CI 與 portability 均已成功；查核時 `latest` 與本版 `sha-746c8a04dcce483c8731fa58ae62254c7625ce29`
-  的 manifest digest 相同：server
-  `sha256:89988695da86f9983eb8723fbcc17bb99d283d0fd02d8499334505d443df76ed`，
-  Web `sha256:fc8ffc6862f0ae4ba7bc809233c349ecb9ef2cd818fee8c4ebc66e196ca58039`。
+Point Arcane GitOps or a Portainer Git stack at `CapsWriter-Offline-Container/docker-compose.yml`.
+Supply variables in the manager's project or stack environment **before Compose interpolation**.
+The tracked `.env` is optional for local use. A single-file sync needs no adjacent files,
+overlays or profiles. The host hotword file must already exist.
 
-程式的 `fork_version` 仍為 `2.2.0`；辨別這次升級應查看 image revision，不能只看版本號。
-需要固定版本時，可在 Portainer 把兩個 `*_IMAGE` 一起改為已驗證 SHA tag 或 digest。
+| Default port | Service |
+| --- | --- |
+| 6016 | WebSocket dictation |
+| 6017 | Integrated console at `/` and OpenAI-compatible API at `/v1` |
+| 6018 | Standalone Web, mapped to container port 8080 |
 
-## Portainer 更新
+All three ports bind to all interfaces by default. Restrict access to trusted networks.
 
-唯一 Git Compose path：`CapsWriter-Offline-Container/docker-compose.yml`。
-移除舊 Additional Compose files 中的 `docker-compose.settings.yml`／
-`docker-compose.nvidia-boost.yml`，保留原 stack 名稱與所有既有注入參數。
+- **Authentication.** Inject a strong `CAPSWRITER_HTTP_API_KEY` or `DF_API_KEY` privately. The first takes precedence. Compose rejects the configuration if both are missing or empty. Leave `CAPSWRITER_WEB_API_KEY` empty and `CAPSWRITER_WEB_ALLOW_PUBLIC_API_KEY=false`. Enter the key in the console to keep it out of public `/config.js`.
+- **Remote standalone Web.** Set `CAPSWRITER_WEB_HOST` to the hostname browsers can reach, without a scheme or port. Compose derives the HTTP API base and adds the Web origin to CORS. With no host, the API base uses the browser's localhost and CORS allows only the localhost and 127.0.0.1 Web origins. For remote recording, use HTTPS for both services, set `CAPSWRITER_WEB_API_BASE` to the external API root and list the exact Web origins in `CAPSWRITER_HTTP_API_CORS_ORIGINS`. The integrated console uses the Server origin.
+- **Settings.** The settings API defaults to off. Set `CAPSWRITER_SETTINGS_ENABLE=true` to enable it with the HTTP key. For console-managed fields, nonempty environment values override saved JSON, which overrides application defaults. Pass an explicit empty value such as `CAPSWRITER_NUM_THREADS=` to release a field. Removing that variable restores the Compose default of 16 threads.
 
-這份自部署 recipe 的 Web 預設一同啟動，不使用上游的選用 `web` profile，
-也沒有 Web 的 `build:` 區塊。主檔已啟用 NVIDIA 裝置、P4 runtime 與 HTTP API。
-Portainer 即使不載入 repo 的 `.env`，仍會使用這些主檔預設。
+## Upgrade from v3
 
-API key 使用現有 `DF_API_KEY` 或 `CAPSWRITER_HTTP_API_KEY`；實際秘密只由 Portainer 注入。
-`CAPSWRITER_SERVER_IMAGE` 和 `CAPSWRITER_WEB_IMAGE` 分別指定要拉取的映像。
-自 [V3.0.1](https://github.com/DF-wu/CapsWriter-Offline-Container/releases/tag/fork-v3.0.1) 起，
-Server 的 `latest` 已內含 CrispASR CUDA 12 執行庫。預設以 Tesla P4 執行 `musci-asr-qwen-1019-q4_k-imatrix.gguf`，
-閒置時保留模型。明確設 `CAPSWRITER_QWEN_GGUF_SOURCE=` 可切回官方分離式 Qwen。
+Follow the [upstream migration guide](https://github.com/DF-wu/CapsWriter-Offline-Container/blob/fork-v4.0.0/docs/en/migration-v3-to-v4.md).
+**Switching models or quantization removes the previous managed weights before the new download starts.**
+
+1. Record the project name, Git revision, both running image revisions and digests, GPU mapping, ports, proxy routes and actual mount sources. Save the Compose file, manager environment and any key files privately. Confirm both old images are recoverable because `latest` changes.
+2. Export browser transcripts before changing origins. Drain requests and stop the old services. Back up the contents below and any custom weights, preserving ownership and permissions. Verify the backups. For offline upgrades, prepare matching images, weights and runtimes in advance.
+3. Keep the project name and mount sources to reuse existing data. Review injected overrides, especially the Web hostname and model selection. Sync the approved Git revision and recreate both services through the manager. Environment changes also require recreation.
+4. Verify the deployment below before switching traffic. Keep the backups and avoid `docker compose down -v`.
+
+| Container path | Data to preserve |
+| --- | --- |
+| `/app/models` | `CAPSWRITER_MODELS_SOURCE` defaults to `capswriter-server-models`. Keep any existing bind path writable by `appuser`. |
+| `/app/settings` | `capswriter-server-settings` contains `server-settings.json`. |
+| `/app/logs` | `capswriter-server-logs` contains Server logs. |
+| `/app/hot-server.txt` | Read-only bind to an existing regular file. See `hot-server.example.txt` for the format. |
+
+This recipe has no separate `/app/model-imports` mount. Before switching away from
+`local`, save `/app/models/Qwen3-ASR/custom.gguf` and its checksum outside the volume.
+Verify the backup, then move the file out of the model volume or detach its single-file
+bind. Otherwise v4 can refuse the switch to protect the original.
+
+## Model selection
+
+### Musci and split Qwen
+
+The default `qwen_asr` selection uses `musci-asr-qwen-1019-q4_k-imatrix.gguf`
+with CrispASR CUDA 12. `CAPSWRITER_MODEL_IDLE_UNLOAD_SECONDS=0` keeps the model resident.
+This recipe reserves NVIDIA devices even for CPU inference. It requires the NVIDIA
+driver and Container Toolkit. Clock boost stays off.
+
+- The v4 `musci-q4_k` alias selects the same imatrix file. Remove any old Q4_K URL override to restore the Compose source. Clear any obsolete `CAPSWRITER_QWEN_GGUF_SHA256` to use the built-in checksum.
+- For [full Qwen GGUF](https://github.com/DF-wu/CapsWriter-Offline-Container/blob/fork-v4.0.0/docs/en/qwen-gguf-override.md), leave `CAPSWRITER_QWEN_GGUF_TEMPERATURE` (0–1) and `CAPSWRITER_QWEN_GGUF_MAX_TOKENS` (1–4096) empty for upstream defaults.
+- To use official split Qwen, keep `qwen_asr` and pass both empty values below. Confirm the manager preserves the empty source. Omitting it restores Musci.
 
 ```dotenv
-CAPSWRITER_MODEL_TYPE=qwen_asr
-CAPSWRITER_QWEN_PRESET=default
-CAPSWRITER_QWEN_GGUF_SOURCE=https://huggingface.co/cstr/musci-asr-qwen-1019-GGUF/resolve/f508fc4f7fcc0b582631f0fb7fb616a47d86f927/musci-asr-qwen-1019-q4_k-imatrix.gguf
-CAPSWRITER_QWEN_GGUF_BACKEND=cuda
-CAPSWRITER_MODEL_IDLE_UNLOAD_SECONDS=0
+CAPSWRITER_QWEN_GGUF_SOURCE=
+CAPSWRITER_QWEN_GGUF_SHA256=
+```
+
+Split Qwen defaults to `CAPSWRITER_LLAMA_BACKEND=auto` and
+`CAPSWRITER_TESLA_P4_OPTIMIZATION=true`. A failed CUDA 11.8 / SM61 decoder probe stops startup.
+
+### Optional Cohere Transcribe 2
+
+[Cohere](https://github.com/DF-wu/CapsWriter-Offline-Container/blob/fork-v4.0.0/docs/en/cohere-transcribe-2.md)
+runs locally on Linux x86-64 without a Cohere key. It ignores the Musci source,
+checksum and Qwen decoding options. Returning to `qwen_asr` reuses those settings.
+For standard Cohere on the existing GPU reservation, inject these values.
+
+```dotenv
+CAPSWRITER_MODEL_TYPE=cohere-transcribe-2.0
+CAPSWRITER_COHERE_BACKEND=cuda
 CAPSWRITER_INFERENCE_HARDWARE=auto
-CAPSWRITER_LLAMA_BACKEND=auto
-CAPSWRITER_TESLA_P4_OPTIMIZATION=true
-CAPSWRITER_GPU_BOOST_ENABLED=false
-CAPSWRITER_SETTINGS_ENABLE=false
 ```
 
-此 URL 固定到 imatrix 檔案的發布版本。`musci-q4_k` 在 V3.0.1 映像指向普通 Q4_K，
-在合併 imatrix 變更後的映像則指向 imatrix。若 Portainer 已注入舊的
-`CAPSWRITER_QWEN_GGUF_SOURCE`，請改用上方固定 URL 或移除該變數以套用 Compose 預設。
-更新 Git Stack 時重新拉取 Server 和 Web 映像並重建容器。若尚未快取權重，
-首次啟動會下載約 1.61 GB 的模型。
+- The Cohere backend defaults to `cpu`. Forced CPU hardware conflicts with `cuda`.
+- Standard `CAPSWRITER_COHERE_QUANTIZATION` defaults to `q6_k` and accepts `q4_k` or `q8_0`. Set `q8_0` before recreating an offline preview Q8_0 installation. `cohere-transcribe-2.0-nano` always uses Q8_0.
+- Standard `CAPSWRITER_COHERE_FINAL_SECONDS` accepts integers from 0 to 64 and defaults to 15. The server merges segments for final dictation when the limit is zero or the recording exceeds it.
+- `CAPSWRITER_COHERE_TRANSCRIPT_MODE` defaults to `verbatim` and also accepts `clean`. Leave HTTP prompts empty and omit temperature or set it to zero.
 
-## 網址與 Web
+### Native long files
 
-- 桌面 WebSocket：`ws://axolotl.newhome:6016`
-- OpenAI 相容 API：`http://axolotl.newhome:6017/v1`
-- Web Console：`http://axolotl.newhome:6018`
+Full GGUF models support `capswriter-crispasr`. Isolation defaults to off.
+With `CAPSWRITER_CRISPASR_ISOLATE_LONG_FILES=true`, the first native long-file request
+loads a second model copy into RAM or VRAM. Another simultaneous native upload
+receives HTTP 429. Keep at least two HTTP slots for concurrent `whisper-1` uploads.
+Allow about 220 MiB of temporary disk per hour of stereo WAV in addition to the upload.
 
-Web 是靜態頁面，瀏覽器直接呼叫 `http://axolotl.newhome:6017`。API base 必須是
-瀏覽器可達網址，不能填容器名稱。`CAPSWRITER_WEB_API_KEY` 保持空白，使用者在頁面
-輸入 token，避免公開 `/config.js` 帶有秘密。更換 hostname／port 時，同步更新
-`CAPSWRITER_WEB_API_BASE` 與 `CAPSWRITER_HTTP_API_CORS_ORIGINS`。
-遠端錄音需要 HTTPS，API 也應使用 HTTPS，並將 Web origin 加入 CORS。
+## Verify and roll back
 
-## 設定管理與儲存
+1. Check both image revisions, Server `GET /health` and `GET /ready`, and standalone Web `GET /health`. Confirm `GET /v1/models` accepts the Bearer key and rejects unauthenticated requests.
+2. Both Qwen variants report `qwen_asr`. For Musci, check Server logs for `Qwen full GGUF override requests the CrispASR CUDA backend` and confirm GPU use during transcription with `nvidia-smi`.
+3. Test WebSocket dictation and upload known audio with `whisper-1` from both consoles. If settings are enabled, save a reversible change, restart to verify it and restore the original.
+4. If listed, test `capswriter-crispasr` subtitles and `diarized_json`. The latter requires distinct left and right channels. Mono and dual-mono recordings return HTTP 400.
 
-設定 API 已整合主檔，以 `CAPSWRITER_SETTINGS_ENABLE=true` 啟用，沿用 HTTP API key。
-`/app/settings` 使用 `capswriter-server-settings` named volume；預設掛載但功能關閉。
-不需要 settings overlay。既有 settings volume key 保留，使用原 project 名稱會重用同一個 volume。
-
-日常設定優先序：非空 env → 保存 JSON → 程式預設。要讓 GUI 接管某欄，必須明確
-設定空字串（例如 `CAPSWRITER_NUM_THREADS=`）；刪除變數會恢復 Compose 預設而鎖定欄位。
-P4 旗標與 `CAPSWRITER_LLAMA_BACKEND` 仍是部署時設定，不由設定頁切換。
-
-Qwen 與 Musci 共用 `capswriter-server-models`。V3 切換模型時會清除舊的受管理權重，
-回切時會重新下載。
-可改絕對 host bind 路徑，但必須先準備完整資料與映像 `appuser` 的寫入權限；切換來源
-不會自動搬資料。Logs 維持 `capswriter-server-logs`。
-
-熱詞唯讀掛載 `/mnt/appdata/capswriter-offline/hot-server.txt`，檔案必須先存在；
-缺少時不會自動建成目錄。原 stack `capswriter` 的 volume 通常以 `capswriter_` 為前綴。
-升級保留原 stack、models／logs／settings volumes；不要執行 `docker compose down -v`。
-
-## P4 與調校
-
-官方分離式 Qwen 的 P4 優化沿用 llama.cpp b7798／CUDA 11.8／SM61 decoder、原 FP16 ONNX encoder 與
-Q5_K_M GGUF，不更換權重，不調整時脈，也不需要 root 或額外 capabilities。
-主檔維持 `cap_drop: ALL` 與 `no-new-privileges:true`。
-
-明確 `cpu`／`vulkan` backend 或 CPU preset 會優先於 P4 旗標；`low_vram_gpu`
-只讓 encoder 使用 GPU。選定 P4 CUDA 後，缺 bundle／CUDA 裝置、混合非 P4 裝置
-或 probe 失敗會拒絕啟動，不悄悄改用 CPU decoder。新增其他型號顯卡時，需將
-reservation 的 `count` 改成只指定 P4 的 `device_ids`，不可同時設定兩者。
-此卡也供 Immich 使用，需保留顯存與散熱餘裕。
-
-Qwen 保留原參數基準。`CHUNK_SIZE=80` 是截斷單次超長輸入，不是自動分段；
-`PAD_TO` 的固定形狀 padding 僅用於 DirectML。空白 expert 值保留 adapter
-batch=4096、ubatch=512，實際 logical batch 受 `N_CTX=2048` 約束；降低 `N_BATCH`
-可能中止長音訊 prefill，調校前請讀
-[上游 Qwen 指南](https://github.com/DF-wu/CapsWriter-Offline-Container/blob/746c8a04dcce483c8731fa58ae62254c7625ce29/docs/qwen-tuning.md)。
-
-額外顯存鎖頻仍關閉。若要啟用，先確認支援的正 MHz，再取消主檔
-`BEGIN NVIDIA_BOOST`／`END NVIDIA_BOOST` 之間每行開頭的 `# `，保留縮排，
-並設定 `CAPSWRITER_GPU_BOOST_ENABLED=true` 與 `CAPSWRITER_GPU_BOOST_MEMORY_CLOCK_MHZ`。
-該區塊提供 root、指定 capabilities 與 150 秒停止寬限，僅開啟權限不會自動鎖頻。
-鎖頻影響同 GPU 的其他應用，強殺／斷電不保證還原；root 寫入資料可能需修復 UID/GID。
-
-## 驗證與回退
-
-部署後確認 Server 和 Web 跑的是目前 `latest` 對應的 revision，並檢查 Musci 的啟動日誌：
-
-```bash
-docker logs --since 10m capswriter-server 2>&1 | grep 'Qwen full GGUF override requests the CrispASR CUDA backend'
-curl http://axolotl.newhome:6017/health
-curl http://axolotl.newhome:6017/ready
-curl http://axolotl.newhome:6018/health
-```
-
-`/health` 是程序存活，`/ready` 才檢查模型 worker。確認 Web API root 後輸入 key，
-上傳已知音訊驗證逐字稿，再用 `nvidia-smi` 確認 `crispasr` 程序正在使用 P4。
-
-若要回退 V2，使用部署前的 Compose 與原 Server、Web 映像，並重新掛回原 stack 的資料卷。
-只關閉 P4 則設定 `CAPSWRITER_TESLA_P4_OPTIMIZATION=false`、backend `auto` 並重新部署。
-上游遷移細節見
-[單一 Compose 指南](https://github.com/DF-wu/CapsWriter-Offline-Container/blob/746c8a04dcce483c8731fa58ae62254c7625ce29/docs/compose.md)。
+For rollback, drain traffic, save v4 settings, logs, recordings and transcripts separately,
+then stop v4. Restore the previous Git revision, manager environment, mounts, volume contents,
+weights and proxy routes. Recover both previous images by recorded digest and verify them
+before restoring traffic. Reverting Git alone can pull a newer `latest`. Check readiness
+and a short transcription on the restored Server before reconnecting clients.
