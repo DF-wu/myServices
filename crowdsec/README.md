@@ -1,8 +1,35 @@
 # CrowdSec gateway feed
 
-`crowdsec/docker-compose.yml` runs the [CrowdSec Local API](https://docs.crowdsec.net/docs/configuration/crowdsec_configuration/) and [Blocklist Mirror](https://docs.crowdsec.net/u/bouncers/blocklist-mirror/). A gateway pulls a plain-text list of active IP and range bans. A separate [UniFi bouncer](https://github.com/developingchet/cs-unifi-bouncer-pro) manages inbound IPv4 bans over the controller API. It does not depend on the gateway fetching the Mirror URL. Controller writes are disabled by default.
+`crowdsec/docker-compose.yml` runs the [CrowdSec Local API](https://docs.crowdsec.net/docs/configuration/crowdsec_configuration/) and [Blocklist Mirror](https://docs.crowdsec.net/u/bouncers/blocklist-mirror/). Compatible consumers can pull a plain-text list of active IP and range bans. A separate [UniFi bouncer](https://github.com/developingchet/cs-unifi-bouncer-pro) manages inbound IPv4 bans over the controller API. It does not depend on the gateway fetching the Mirror URL. Controller writes are disabled by default.
 
 Local detection runs in **simulation mode** on Nginx Proxy Manager (NPM), SSH and UniFi events. The server registers with the Central API for [community intelligence](https://docs.crowdsec.net/docs/central_api/community_blocklist/) with signal sharing off and additional subscriptions disabled. It needs outbound DNS and HTTPS. Community coverage depends on eligibility and available scenarios; an empty list is possible. Manual LAPI bans also appear. No Docker socket or changes to NPM are required.
+
+## Operating policy and follow-up
+
+**2026-12-21 review:** Community ingestion, gateway synchronization and exclusions were verified by comparing active decisions and direct feeds with controller list membership. This checks configuration, not packet-level enforcement. SSH login and NPM access parsing were verified; error-log coverage and client attribution remain open. A sample CEF parse is not a live syslog test.
+
+The [bouncer rollout](https://github.com/DF-wu/myServices/commit/1de512e5ae98917f7472c68b6436cfd622e1d579) separates **what the gateway enforces** from **what the engine observes**. The repository defaults to dry run. An approved live profile sets `CROWDSEC_UNIFI_DRY_RUN=false` and `CROWDSEC_UNIFI_ORIGINS=CAPI` privately, with [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/) as a direct feed. Keep NPM and SSH in simulation and leave internal gateway logging selected. A running relay is not evidence of live gateway logs. Mirror is optional for other consumers; it is not in the UniFi enforcement path.
+
+| Next check | Completion criterion |
+| --- | --- |
+| Protect legitimate traffic | Refresh the private exclusions when WAN, trusted administration sources, server addresses or CDN ranges change. Check current **and announced** ranges against both feeds, including covering CIDRs. Require zero protected overlap in the resulting gateway lists. Never create broad allow policies to compensate. |
+| Audit automatic updates | After feed changes, shard creation or image upgrades, check `status sync` for no dirty shards or unsynced IPs. Compare effective membership and policy order with active, unexpired IPv4 bans and direct feeds after exclusions. Preserve manual lists. An empty update is not an empty active list. |
+| Establish HTTP attribution | Access logs can parse successfully while identifying the CDN rather than the visitor. Trust only verified origin peers; test [Cloudflare](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip) and [EdgeOne](https://edgeone.ai/document/54211) separately, plus direct requests with forged headers. A gateway cannot block a visitor hidden behind a CDN. Use edge or proxy enforcement for those clients. |
+| Resolve parser gaps | Check active access **and** error files separately. Reproduce unparsed error formats with sanitized fixtures and `cscli explain`. Recheck after log rotation. Do not assume all server errors or SSH session messages are attack events. |
+| Assess local enforcement | Review simulated alerts and shared-source false positives. Verify failed SSH login bursts and account enumeration separately from successful sessions. Consider narrowly scoped SSH scenarios first. Changing simulation alone does not change the CAPI-only origin filter. Require separate approval for each expansion, test expiry and verify recovery access. |
+| Evaluate optional feeds | [Console enrollment](https://docs.crowdsec.net/docs/cscli/cscli_console_enroll/) does not enable [additional subscriptions](https://docs.crowdsec.net/u/console/blocklists/subscription/). Before opting in, check freshness, licensing, overlap and source attribution. Subscription pulls, signal sharing and enforcement require independent decisions. Do not put CTI credentials in Compose or feed URLs. |
+
+Keep approval and validation records private. A manager Git sync does not update host-side files, refresh static exclusions or guarantee an image-only refresh. Apply host configuration changes separately and verify the effective settings after redeployment. For headless operation, use the deployment manager for container logs, `cscli` for local state, and the gateway for actual policy membership. [CrowdSec Console](https://app.crowdsec.net/) will not show every local simulation or direct feed.
+
+For gateway logs, keep the receiver ready without changing the logging destination. If external retention is required, first verify whether the controller offers a second destination. Where the SIEM option replaces internal storage, assess event notifications instead or obtain approval for a retention and rollback plan before switching.
+
+## NPMplus log handoff
+
+**Blocked:** follow the [NPMplus migration plan](../TODO/NPM_migration/NPMPLUS_MIGRATION_PLAN.md) before replacing the current NPM reader. This is a future cutover checklist, not an instruction to change the running stack.
+
+1. Recheck the [log format change](https://github.com/ZoeyVid/NPMplus/releases/tag/2026-12-19-r1) and the candidate's [collection instructions](https://github.com/ZoeyVid/NPMplus/tree/2026-12-19-r1#crowdsec). On the isolated copy, enable `LOGROTATE`, use a compatible `ZoeyVid/npmplus` collection and label its separate input `type: npmplus`. Do not feed new logs to the existing `nginx-proxy-manager` parser.
+2. Map only the new log directory read-only. Preserve query redaction and test it against the new format. Verify source IP, status, path, parser counters and rotation with sanitized samples. Keep the original reader for any remaining NPM instances. Never ingest the same events twice.
+3. Treat inline bouncer and AppSec activation as separate projects. Review private LAPI reachability, host networking assumptions and separate credentials. AppSec forces request buffering; test upload limits and streaming per route before enabling it. On rollback restore the prior log path, acquisition file and collection together.
 
 ## Deployment inputs
 
@@ -46,7 +73,7 @@ The [bouncer configuration](https://github.com/developingchet/cs-unifi-bouncer-p
 | --- | --- |
 | `CROWDSEC_UNIFI_HOST` | Bare DNS name matching the console certificate, without scheme or port. |
 | `CROWDSEC_UNIFI_IP` | Console IPv4 address for the container-local hostname mapping. |
-| `CROWDSEC_UNIFI_API_KEY` | Dedicated UniFi Network integration key with the least access needed to read the default site, lists, zones and policies. |
+| `CROWDSEC_UNIFI_API_KEY` | Dedicated UniFi Network integration key with the least access needed to read the default site, lists, zones and policies in preview. Live operation also requires permission to manage the dedicated lists and block policies. |
 | `CROWDSEC_UNIFI_LAPI_KEY` | A separate key from `cscli bouncers add unifi` in the CrowdSec console. Store the one-time output privately. Do not reuse the Mirror key. |
 | `CROWDSEC_UNIFI_WHITELIST` | Required protected addresses and CIDRs, comma-separated. Include WAN, management, trusted servers and current CDN origin ranges. Refresh on address changes; an overlapping feed range is skipped in full. |
 | `CROWDSEC_UNIFI_DRY_RUN` | Defaults to `true`. Only `false` is intended for approved enforcement. |

@@ -1,5 +1,7 @@
 # NPM 遷移工作日誌 (jlesage → 官方 jc21)
 
+> **2026-12-21 — separate NPMplus preflight:** Stable migration blocked by missing permission migration. See [the current plan and release gates](NPMPLUS_MIGRATION_PLAN.md). The staging results below cover jlesage to jc21 only; they do not validate NPMplus.
+
 > 日期：2026-07-01 / 2026-07-02（TrueNAS 時區）。執行者：Claude Code（唯讀驗證 + staging，未切換流量）。
 > 原則：舊 NPM 全程未動；新 NPM app 未被啟動/改設定；TrueNAS SSH 僅唯讀 + sudo 唯讀檢查。
 > 註：TrueNAS 密碼由使用者當面提供，未記錄於此檔。

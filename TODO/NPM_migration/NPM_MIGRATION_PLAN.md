@@ -1,6 +1,6 @@
 # Official NPM Migration Plan
 
-> Status: single authoritative plan, revised 2026-06-08. Target: migrate the current jlesage Nginx Proxy Manager data set to the official `jc21/nginx-proxy-manager` image. Do not use the removed NPMplus path for this migration.
+> Historical scope (2026-06-08): jlesage to official `jc21/nginx-proxy-manager` only. For the separate, blocked upgrade from official NPM, see the [NPMplus migration plan](NPMPLUS_MIGRATION_PLAN.md). Do not run this script against an existing jc21 database.
 
 ## Decision
 
