@@ -6,7 +6,16 @@ This is a **feed-only** stack. Local log acquisition is off. The server register
 
 ## Deployment inputs
 
-Use a Git-backed Portainer or Arcane stack only after deployment approval. The manager must support [Compose inline configs](https://docs.docker.com/reference/compose-file/configs/) (Compose 2.23.1+) and preserve escaped dollar signs for Mirror's runtime expansion. Set all three variables in the manager, not in Git:
+Use a Git-backed Portainer or Arcane stack only after deployment approval. Before first start, copy these files from this directory to the Docker host. Create the parent directories first and preserve existing settings on upgrades.
+
+| Source | Host path | Container path |
+| --- | --- | --- |
+| [CrowdSec overrides](config/config.yaml.local) | `/mnt/appdata/crowdsec/config/config.yaml.local` | `/etc/crowdsec/config.yaml.local` |
+| [Mirror config](blocklist-mirror/crowdsec-blocklist-mirror.yaml) | `/mnt/appdata/crowdsec/blocklist-mirror/crowdsec-blocklist-mirror.yaml` | `/etc/crowdsec/bouncers/crowdsec-blocklist-mirror.yaml` (read-only) |
+
+The CrowdSec image initializes the rest of `/etc/crowdsec` on first start. Do not replace `config.yaml` with the partial override. Check that **both** files exist: the directory mount alone does not enforce the presence of `config.yaml.local`, and omitting it can enable signal sharing. Leave `${API_KEY}` and `${FETCHER_IP}` literal in the Mirror file; Mirror expands them at runtime. A Git update does not copy files into appdata.
+
+Set all three variables in the manager, not in Git:
 
 | Variable | Required value |
 | --- | --- |

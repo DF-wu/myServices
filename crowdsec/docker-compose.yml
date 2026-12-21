@@ -6,12 +6,13 @@ services:
       DISABLE_AGENT: "true"
       BOUNCER_KEY_mirror: ${CROWDSEC_MIRROR_KEY:?Set a dedicated random hex key}
     volumes:
-      - /mnt/appdata/crowdsec/config:/etc/crowdsec
+      - type: bind
+        source: /mnt/appdata/crowdsec/config
+        target: /etc/crowdsec
+        bind:
+          create_host_path: false
       # SQLite needs local filesystem locking, not a network share.
       - crowdsec-data:/var/lib/crowdsec/data
-    configs:
-      - source: crowdsec-local
-        target: /etc/crowdsec/config.yaml.local
     healthcheck:
       test: ["CMD", "cscli", "lapi", "status"]
       interval: 30s
@@ -28,43 +29,15 @@ services:
     environment:
       API_KEY: ${CROWDSEC_MIRROR_KEY:?Set a dedicated random hex key}
       FETCHER_IP: ${CROWDSEC_FETCHER_IP:?Set the gateway fetch source IPv4 address}
-    configs:
-      - source: mirror
+    volumes:
+      - type: bind
+        source: /mnt/appdata/crowdsec/blocklist-mirror/crowdsec-blocklist-mirror.yaml
         target: /etc/crowdsec/bouncers/crowdsec-blocklist-mirror.yaml
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "${CROWDSEC_BIND_IP:?Set a private host IPv4 address}:41412:41412/tcp"
 
 volumes:
   crowdsec-data:
-
-configs:
-  crowdsec-local:
-    content: |
-      api:
-        server:
-          online_client:
-            sharing: false
-            pull:
-              community: true
-              blocklists: false
-  mirror:
-    content: |
-      config_version: v1.0
-      crowdsec_config:
-        lapi_url: http://crowdsec:8080/
-        lapi_key: "$${API_KEY}"
-        update_frequency: 10s
-        supported_decisions_types: [ban]
-        scopes: [ip, range]
-      blocklists:
-        - format: plain_text
-          endpoint: /security/blocklist
-          aggregate: false
-          authentication:
-            type: ip_based
-            trusted_ips: ["$${FETCHER_IP}/32"]
-      listen_uri: 0.0.0.0:41412
-      metrics:
-        enabled: false
-      log_media: stdout
-      log_level: info

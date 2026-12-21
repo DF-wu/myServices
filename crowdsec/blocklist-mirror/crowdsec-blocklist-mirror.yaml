@@ -1,0 +1,19 @@
+config_version: v1.0
+crowdsec_config:
+  lapi_url: http://crowdsec:8080/
+  lapi_key: "${API_KEY}"
+  update_frequency: 10s
+  supported_decisions_types: [ban]
+  scopes: [ip, range]
+blocklists:
+  - format: plain_text
+    endpoint: /security/blocklist
+    aggregate: false
+    authentication:
+      type: ip_based
+      trusted_ips: ["${FETCHER_IP}/32"]
+listen_uri: 0.0.0.0:41412
+metrics:
+  enabled: false
+log_media: stdout
+log_level: info
