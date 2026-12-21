@@ -1,0 +1,11 @@
+[Unit]
+Description=Forward new SSH server journal messages to local CrowdSec
+
+[Service]
+ExecStart=/usr/bin/bash -o pipefail -c '/usr/bin/journalctl --no-pager --follow --lines=0 --unit=sshd.service --output=cat | /usr/bin/logger --udp --server 127.0.0.1 --port 1514 --rfc3164 --priority auth.info --tag sshd'
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

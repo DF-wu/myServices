@@ -1,0 +1,23 @@
+# Host sshd journal via the loopback-only UDP mapping.
+source: syslog
+listen_addr: 0.0.0.0
+listen_port: 1514
+labels:
+  type: syslog
+---
+# The relay normalizes CEF and device logs into separate streams.
+source: syslog
+listen_addr: 0.0.0.0
+listen_port: 5515
+disable_rfc_parser: true
+max_message_len: 16384
+labels:
+  type: cef
+---
+source: syslog
+listen_addr: 0.0.0.0
+listen_port: 5516
+disable_rfc_parser: true
+max_message_len: 16384
+labels:
+  type: unifi

@@ -2,7 +2,7 @@
 
 `crowdsec/docker-compose.yml` runs the [CrowdSec Local API](https://docs.crowdsec.net/docs/configuration/crowdsec_configuration/) and [Blocklist Mirror](https://docs.crowdsec.net/u/bouncers/blocklist-mirror/). A gateway pulls a plain-text list of active IP and range bans. A separate [UniFi bouncer](https://github.com/developingchet/cs-unifi-bouncer-pro) previews inbound IPv4 bans over the controller API. It does not depend on the gateway fetching the Mirror URL. No firewall writes are enabled.
 
-Local detection runs in **simulation mode** on new Nginx Proxy Manager (NPM) access and error records. The server registers with the Central API for [community intelligence](https://docs.crowdsec.net/docs/central_api/community_blocklist/) with signal sharing off and additional subscriptions disabled. It needs outbound DNS and HTTPS. Community coverage depends on eligibility and available scenarios; an empty list is possible. Manual LAPI bans also appear. No Docker socket or changes to NPM are required.
+Local detection runs in **simulation mode** on Nginx Proxy Manager (NPM), SSH and UniFi events. The server registers with the Central API for [community intelligence](https://docs.crowdsec.net/docs/central_api/community_blocklist/) with signal sharing off and additional subscriptions disabled. It needs outbound DNS and HTTPS. Community coverage depends on eligibility and available scenarios; an empty list is possible. Manual LAPI bans also appear. No Docker socket or changes to NPM are required.
 
 ## Deployment inputs
 
@@ -14,8 +14,10 @@ Use a Git-backed Portainer or Arcane stack only after deployment approval. Befor
 | [Mirror config](blocklist-mirror/crowdsec-blocklist-mirror.yaml) | `/mnt/appdata/crowdsec/blocklist-mirror/crowdsec-blocklist-mirror.yaml` | `/etc/crowdsec/bouncers/crowdsec-blocklist-mirror.yaml` (read-only) |
 | [NPM acquisition](config/acquis.d/npm.yaml) | `/mnt/appdata/crowdsec/config/acquis.d/npm.yaml` | `/etc/crowdsec/acquis.d/npm.yaml` |
 | [Global simulation](config/simulation.yaml.local) | `/mnt/appdata/crowdsec/config/simulation.yaml.local` | `/etc/crowdsec/simulation.yaml.local` |
+| [Syslog inputs](config/acquis.d/syslog.yaml) | `/mnt/appdata/crowdsec/config/acquis.d/syslog.yaml` | `/etc/crowdsec/acquis.d/syslog.yaml` |
+| [UniFi relay](rsyslog/rsyslog.conf) | `/mnt/appdata/crowdsec/rsyslog/rsyslog.conf` | `/etc/rsyslog.conf` (relay, read-only) |
 
-The CrowdSec image initializes the rest of `/etc/crowdsec` on first start. Do not replace `config.yaml` with the partial override. Check that **all four** files exist: the directory mount alone does not enforce the presence of `config.yaml.local`, and omitting it can enable signal sharing. Leave `${API_KEY}` and `${FETCHER_IP}` literal in the Mirror file; Mirror expands them at runtime. A Git update does not copy files into appdata.
+The CrowdSec image initializes the rest of `/etc/crowdsec` on first start. Do not replace `config.yaml` with the partial override. Check that **all six** files exist: the directory mount alone does not enforce the presence of `config.yaml.local`, and omitting it can enable signal sharing. Leave `${API_KEY}` and `${FETCHER_IP}` literal in the Mirror file; Mirror expands them at runtime. A Git update does not copy files into appdata.
 
 Stage the simulation override **before** starting the log agent. It puts all local scenarios in observation mode; it does not disable manual or Central API decisions. This is independent of the UniFi dry run. The [official NPM collection](https://github.com/crowdsecurity/hub/blob/master/collections/crowdsecurity/nginx-proxy-manager.md) tails active proxy-host logs only, not rotated archives. File and discovery polling support network shares. Query stripping trades some query-based detection for less sensitive data in events. It does not sanitize original logs, URL paths or arbitrary error text. Keep logs private and check the actual client address behind each CDN before enabling any remediation.
 
@@ -28,7 +30,13 @@ Set these variables in the manager, not in Git:
 | `CROWDSEC_BIND_IP` | Private IPv4 address assigned to the Docker host on the trusted management network. Never use a wildcard or public address. |
 | `CROWDSEC_FETCHER_IP` | Single IPv4 address of the actual gateway fetcher as seen by Mirror, without a CIDR suffix. Do not allow a shared proxy or NAT address. |
 
-Only Mirror publishes TCP 41412. The endpoint is **HTTP**, not encrypted. Restrict the path to a trusted private network and limit ingress to the fetcher. Do not port-forward it. LAPI and metrics have no published ports. Use `docker compose -f crowdsec/docker-compose.yml config -q` with dummy inputs for static validation; rendered configuration contains secrets.
+Mirror publishes TCP 41412. The endpoint is **HTTP**, not encrypted. Restrict the path to a trusted private network and limit ingress to the fetcher. Do not port-forward it. LAPI and metrics have no published ports. Use `docker compose -f crowdsec/docker-compose.yml config -q` with dummy inputs for static validation; rendered configuration contains secrets.
+
+## SSH and UniFi log inputs
+
+The optional [user unit](systemd/crowdsec-sshd.service) forwards only new `sshd.service` messages to `127.0.0.1:1514/udp`. Use a persistent user manager with permission to read that journal, `journalctl` and util-linux `logger`. Verify the unit name on the host first. Install under `~/.config/systemd/user/`, run `systemctl --user daemon-reload` and `systemctl --user enable --now crowdsec-sshd.service`. Verify an ordinary SSH login advances acquisition metrics. Stop it with `systemctl --user disable --now crowdsec-sshd.service` before removing the receiver. No journal directory, SSH keys or Docker socket are mounted.
+
+The [UniFi collection](https://github.com/crowdsecurity/hub/blob/master/collections/crowdsecurity/unifi.md) receives CEF and plain device logs separately via a small rsyslog relay. Make the relay config readable by the image's non-root user. It accepts only `CROWDSEC_UNIFI_IP` on private UDP 5514; restrict ingress on a trusted management network. UDP is unauthenticated and can drop records. Leave ports 5515 and 5516 internal. This stack does not switch the console's logging destination. Check the impact on internal retention before selecting a remote SIEM. Prefer security detections and admin activity to full traffic capture. Verify real events separately from test packets. Restart the relay through the manager if the engine's container IP changes and forwarding stops.
 
 ## UniFi preview
 
