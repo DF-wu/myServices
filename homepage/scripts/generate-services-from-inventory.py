@@ -18,7 +18,7 @@ GROUP_RULES = [
     ('Downloads & Network', ['qbittorrent', 'qbit', 'bt', 'aria2', 'download']),
     ('Photos & Files', ['nextcloud', 'immich', 'photo', 'photoprism', 'alist', 'rclone', 'easyimage', 'nas']),
     ('Databases & Admin', ['mariadb', 'mysql', 'postgres', 'redis', 'valkey', 'pgadmin', 'phpmyadmin', 'db', 'database', 'qdrant']),
-    ('Backup & Maintenance', ['backrest', 'vaultwarden', 'portainer', 'dockge', 'komodo', 'teslamate', 'qiandao', 'oracle', 'watchtower']),
+    ('Backup & Maintenance', ['backrest', 'vaultwarden', 'portainer', 'dockge', 'komodo', 'teslamate', 'oracle', 'watchtower']),
 ]
 ICON_MAP = {
     'portainer': '/images/dracula-icons/portainer.png',
