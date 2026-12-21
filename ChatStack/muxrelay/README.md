@@ -37,7 +37,10 @@ before startup runs migrations.
    `MUXRELAY_REDIS_PASSWORD` to the independent Redis password in Portainer's stack
    Environment. If importing a private copy, import only the MuxRelay entries to avoid
    overwriting existing settings with unrelated blanks. Never commit populated files.
-   Compose rejects missing or empty passwords. Leave `MUXRELAY_DATABASE_URL` blank
+   `docker compose config` and `docker compose pull` work without these passwords.
+   At startup, the gateway requires both passwords and Redis requires its own.
+   A missing or empty required password prevents that process from starting.
+   Leave `MUXRELAY_DATABASE_URL` blank
    for the shared database. Keep passwords out of URLs and leave all four store
    strings empty in the private `config.yaml`. The gateway reads them from its environment.
 

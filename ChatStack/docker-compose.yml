@@ -1137,16 +1137,18 @@ services:
   muxrelay-redis:
     image: redis:latest
     restart: unless-stopped
-    command:
-      - redis-server
-      - --appendonly
-      - "no"
-      - --save
-      - ""
-      - --requirepass
-      - "${MUXRELAY_REDIS_PASSWORD:?Set MUXRELAY_REDIS_PASSWORD in Portainer}"
+    # Portainer supplies passwords at deployment. Compose :? checks would break
+    # even config and pull with the blank passwords in a fresh checkout.
+    # $$ lets the container shell reject a missing or empty password before exec.
+    # Pass redis-server to the official entrypoint so it drops privileges.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        exec docker-entrypoint.sh redis-server --appendonly no --save "" \
+          --requirepass "$${REDISCLI_AUTH:?Set MUXRELAY_REDIS_PASSWORD in Portainer}"
     environment:
-      REDISCLI_AUTH: "${MUXRELAY_REDIS_PASSWORD:?Set MUXRELAY_REDIS_PASSWORD in Portainer}"
+      REDISCLI_AUTH: "${MUXRELAY_REDIS_PASSWORD:-}"
     tmpfs: ["/data"]
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
@@ -1158,6 +1160,16 @@ services:
     image: ghcr.io/gululu8023/muxrelay:latest
     restart: unless-stopped
     init: true
+    # Defer both :? checks with $$ so config and pull need no Portainer secrets.
+    # The shell rejects missing or empty passwords, then exec replaces it so the
+    # gateway receives shutdown signals directly from init.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        : "$${MUXRELAY_DATABASE_PASSWORD:?Set MUXRELAY_DATABASE_PASSWORD in Portainer}"
+        : "$${MUXRELAY_REDIS_PASSWORD:?Set MUXRELAY_REDIS_PASSWORD in Portainer}"
+        exec /app/bin/muxrelay
     stop_grace_period: 75s
     ports:
       - 43072:8080
@@ -1168,9 +1180,9 @@ services:
         condition: service_healthy
     environment:
       MUXRELAY_DATABASE_URL: "${MUXRELAY_DATABASE_URL:-postgres://muxrelay@chatstack-postgres-pgvector:5432/muxrelay}"
-      MUXRELAY_DATABASE_PASSWORD: "${MUXRELAY_DATABASE_PASSWORD:?Set MUXRELAY_DATABASE_PASSWORD in Portainer}"
+      MUXRELAY_DATABASE_PASSWORD: "${MUXRELAY_DATABASE_PASSWORD:-}"
       MUXRELAY_REDIS_URL: redis://muxrelay-redis:6379/0
-      MUXRELAY_REDIS_PASSWORD: "${MUXRELAY_REDIS_PASSWORD:?Set MUXRELAY_REDIS_PASSWORD in Portainer}"
+      MUXRELAY_REDIS_PASSWORD: "${MUXRELAY_REDIS_PASSWORD:-}"
     volumes:
       - type: bind
         source: /mnt/appdata/ChatStack/muxrelay/config.yaml
