@@ -750,15 +750,6 @@
         server: local-docker
         container: "portainer"
         showStats: true
-    - qd:
-        id: backup-maintenance-qd
-        icon: mdi-docker
-        href: "http://axolotl.newhome:58923"
-        description: "Docker: qiandao/qd (qdtoday/qd:latest)"
-        siteMonitor: "http://axolotl.newhome:58923"
-        server: local-docker
-        container: "qd"
-        showStats: true
     - teslamate-teslamate-1:
         id: backup-maintenance-teslamate-teslamate-1
         icon: mdi-docker
