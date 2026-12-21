@@ -1,6 +1,6 @@
 # CrowdSec gateway feed
 
-`crowdsec/docker-compose.yml` runs the [CrowdSec Local API](https://docs.crowdsec.net/docs/configuration/crowdsec_configuration/) and [Blocklist Mirror](https://docs.crowdsec.net/u/bouncers/blocklist-mirror/). A gateway pulls a plain-text list of active IP and range bans. A separate [UniFi bouncer](https://github.com/developingchet/cs-unifi-bouncer-pro) previews inbound IPv4 bans over the controller API. It does not depend on the gateway fetching the Mirror URL. No firewall writes are enabled.
+`crowdsec/docker-compose.yml` runs the [CrowdSec Local API](https://docs.crowdsec.net/docs/configuration/crowdsec_configuration/) and [Blocklist Mirror](https://docs.crowdsec.net/u/bouncers/blocklist-mirror/). A gateway pulls a plain-text list of active IP and range bans. A separate [UniFi bouncer](https://github.com/developingchet/cs-unifi-bouncer-pro) manages inbound IPv4 bans over the controller API. It does not depend on the gateway fetching the Mirror URL. Controller writes are disabled by default.
 
 Local detection runs in **simulation mode** on Nginx Proxy Manager (NPM), SSH and UniFi events. The server registers with the Central API for [community intelligence](https://docs.crowdsec.net/docs/central_api/community_blocklist/) with signal sharing off and additional subscriptions disabled. It needs outbound DNS and HTTPS. Community coverage depends on eligibility and available scenarios; an empty list is possible. Manual LAPI bans also appear. No Docker socket or changes to NPM are required.
 
@@ -19,7 +19,7 @@ Use a Git-backed Portainer or Arcane stack only after deployment approval. Befor
 
 The CrowdSec image initializes the rest of `/etc/crowdsec` on first start. Do not replace `config.yaml` with the partial override. Check that **all six** files exist: the directory mount alone does not enforce the presence of `config.yaml.local`, and omitting it can enable signal sharing. Leave `${API_KEY}` and `${FETCHER_IP}` literal in the Mirror file; Mirror expands them at runtime. A Git update does not copy files into appdata.
 
-Stage the simulation override **before** starting the log agent. It puts all local scenarios in observation mode; it does not disable manual or Central API decisions. This is independent of the UniFi dry run. The [official NPM collection](https://github.com/crowdsecurity/hub/blob/master/collections/crowdsecurity/nginx-proxy-manager.md) tails active proxy-host logs only, not rotated archives. File and discovery polling support network shares. Query stripping trades some query-based detection for less sensitive data in events. It does not sanitize original logs, URL paths or arbitrary error text. Keep logs private and check the actual client address behind each CDN before enabling any remediation.
+Stage the simulation override **before** starting the log agent. It puts all local scenarios in observation mode; it does not disable manual or Central API decisions. This is independent of the UniFi enforcement setting. The [official NPM collection](https://github.com/crowdsecurity/hub/blob/master/collections/crowdsecurity/nginx-proxy-manager.md) tails active proxy-host logs only, not rotated archives. File and discovery polling support network shares. Query stripping trades some query-based detection for less sensitive data in events. It does not sanitize original logs, URL paths or arbitrary error text. Keep logs private and check the actual client address behind each CDN before enabling any remediation.
 
 Set these variables in the manager, not in Git:
 
@@ -38,7 +38,7 @@ The optional [user unit](systemd/crowdsec-sshd.service) forwards only new `sshd.
 
 The [UniFi collection](https://github.com/crowdsecurity/hub/blob/master/collections/crowdsecurity/unifi.md) receives CEF and plain device logs separately via a small rsyslog relay. Make the relay config readable by the image's non-root user. It accepts only `CROWDSEC_UNIFI_IP` on private UDP 5514; restrict ingress on a trusted management network. UDP is unauthenticated and can drop records. Leave ports 5515 and 5516 internal. This stack does not switch the console's logging destination. Check the impact on internal retention before selecting a remote SIEM. Prefer security detections and admin activity to full traffic capture. Verify real events separately from test packets. Restart the relay through the manager if the engine's container IP changes and forwarding stops.
 
-## UniFi preview
+## UniFi enforcement
 
 The [bouncer configuration](https://github.com/developingchet/cs-unifi-bouncer-pro/blob/v2.5.0/docs/CONFIGURATION.md) uses environment variables. Before syncing, stage a verified public CA or trusted console certificate at `/mnt/appdata/crowdsec/unifi-bouncer/certs/unifi.pem`. The non-root process must be able to read it. Do not mount a private key. Verify the hostname and trust chain again after certificate rotation.
 
@@ -48,12 +48,16 @@ The [bouncer configuration](https://github.com/developingchet/cs-unifi-bouncer-p
 | `CROWDSEC_UNIFI_IP` | Console IPv4 address for the container-local hostname mapping. |
 | `CROWDSEC_UNIFI_API_KEY` | Dedicated UniFi Network integration key with the least access needed to read the default site, lists, zones and policies. |
 | `CROWDSEC_UNIFI_LAPI_KEY` | A separate key from `cscli bouncers add unifi` in the CrowdSec console. Store the one-time output privately. Do not reuse the Mirror key. |
-| `CROWDSEC_UNIFI_WHITELIST` | Optional comma-separated protected addresses or CIDRs. Check WAN, management and CDN ranges before considering enforcement. |
+| `CROWDSEC_UNIFI_WHITELIST` | Required protected addresses and CIDRs, comma-separated. Include WAN, management, trusted servers and current CDN origin ranges. Refresh on address changes; an overlapping feed range is skipped in full. |
+| `CROWDSEC_UNIFI_DRY_RUN` | Defaults to `true`. Only `false` is intended for approved enforcement. |
+| `CROWDSEC_UNIFI_ORIGINS` | Defaults to `CAPI` (community only). The origin filter applies to LAPI decisions, not direct feeds. Do not use an unfiltered stream. |
 | `CROWDSEC_UNIFI_FEEDS` | Optional comma-separated HTTPS URLs for plain-text IP/CIDR lists, e.g. [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/). Review provider terms and range coverage. |
 
-The preview polls the private LAPI every 30 seconds. It downloads optional feeds directly every 24 hours and logs the proposed import count. Those feeds do **not** populate CrowdSec decisions or Mirror. No bouncer ports are published. The image supplies its own health check; keep `unifi-data` local for the bbolt state, separate from CrowdSec SQLite.
+The bouncer polls the private LAPI every 30 seconds. It downloads optional feeds directly every 24 hours and previews their counts in dry run. Those feeds do **not** populate CrowdSec decisions or Mirror. No bouncer ports are published. The image supplies its own health check; keep `unifi-data` local for the bbolt state, separate from CrowdSec SQLite.
 
-`DRY_RUN` is hard-coded to `true`. Verify the effective value, certificate validation, `External->Internal` on the `default` site, successful LAPI polls and unchanged controller objects. This does not prove write access or packet filtering. Live mode would own both lists and policies, including cleanup. Never reuse manual object names or descriptions. Enabling writes requires a separate review of ownership, exclusions, rule order and rollback. Stopping a live writer alone does not remove its rules.
+Before switching from preview to live, back up controller policy and list state, check exclusions and confirm an independent administration path. Verify `External->Internal`, IPv4 only, `NEW,INVALID`, no egress pairs and no name collisions. Test a restricted first batch. Live mode owns its lists (up to 8,000 IPv4 entries each) and matching block policies, including cleanup. Check membership, protected ranges and priority relative to allow rules after rollout. Do not edit managed lists by hand. Never reuse manual object names or descriptions. A change of origin filter does not revoke stored claims.
+
+For rollback, stop the writer through the manager, disable only its owned policies in the controller and compare against the backup. Switching to dry run alone does not remove existing policies. Preserve state and review `drain --dry-run` before any cleanup. The bouncer is headless: use `status sync` in the container and inspect policies and lists in UniFi Network.
 
 ## Storage
 

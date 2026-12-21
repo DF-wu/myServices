@@ -83,8 +83,10 @@ services:
     extra_hosts:
       - "${CROWDSEC_UNIFI_HOST:?Set the console certificate hostname}=${CROWDSEC_UNIFI_IP:?Set the console IPv4 address}"
     environment:
-      # Preview only. Never inherit a live-write default from the image or stack.
-      DRY_RUN: "true"
+      # Fail closed unless the operator explicitly opts into controller writes.
+      DRY_RUN: "${CROWDSEC_UNIFI_DRY_RUN:-true}"
+      CROWDSEC_ORIGINS: "${CROWDSEC_UNIFI_ORIGINS:-CAPI}"
+      SHARD_LIMIT_V4: "8000"
       UNIFI_URL: https://${CROWDSEC_UNIFI_HOST:?Set the console certificate hostname}
       UNIFI_API_KEY: ${CROWDSEC_UNIFI_API_KEY:?Set the dedicated UniFi integration key}
       UNIFI_VERIFY_TLS: "true"
@@ -101,7 +103,7 @@ services:
       CROWDSEC_LAPI_KEY: ${CROWDSEC_UNIFI_LAPI_KEY:?Register a separate LAPI bouncer}
       CROWDSEC_POLL_INTERVAL: 30s
       BLOCK_DECISION_TYPES: ban
-      BLOCK_WHITELIST: ${CROWDSEC_UNIFI_WHITELIST:-}
+      BLOCK_WHITELIST: ${CROWDSEC_UNIFI_WHITELIST:?Set protected IPs and CIDRs before deployment}
       BLOCKLIST_URLS: ${CROWDSEC_UNIFI_FEEDS:-}
       BLOCKLIST_REFRESH_INTERVAL: 24h
       METRICS_ENABLED: "false"
