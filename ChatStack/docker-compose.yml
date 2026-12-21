@@ -1137,6 +1137,10 @@ services:
   muxrelay-redis:
     image: redis:latest
     restart: unless-stopped
+    # Portainer supplies passwords at deployment. Compose :? checks would break
+    # even config and pull with the blank passwords in a fresh checkout.
+    # $$ lets the container shell reject a missing or empty password before exec.
+    # Pass redis-server to the official entrypoint so it drops privileges.
     entrypoint:
       - /bin/sh
       - -ec
@@ -1156,6 +1160,9 @@ services:
     image: ghcr.io/gululu8023/muxrelay:latest
     restart: unless-stopped
     init: true
+    # Defer both :? checks with $$ so config and pull need no Portainer secrets.
+    # The shell rejects missing or empty passwords, then exec replaces it so the
+    # gateway receives shutdown signals directly from init.
     command:
       - /bin/sh
       - -ec
