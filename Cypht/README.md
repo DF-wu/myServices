@@ -6,8 +6,6 @@ migration. Mail stays on the configured providers; Cypht is not a mail server.
 
 ## Before deployment
 
-Account bootstrapping remains owner-managed.
-
 Deploy from Git through Portainer using `Cypht/docker-compose.yml`; supply stack
 variables in Portainer's Environment editor. A local `.env` or shell environment
 is not automatically passed to Portainer. Use [`.env.example`](.env.example) as the
@@ -22,38 +20,57 @@ variable checklist and keep actual values private.
   `/var/lib/hm3/attachments`. `ATTACHMENT_DIR` selects its host source; unset or
   empty uses the existing Compose path fallback and does not remove the bind.
   Ensure that dedicated directory permits the image's ownership changes and writes.
-- `AUTH_USERNAME` unset or empty uses the existing Compose username fallback.
-  `AUTH_PASSWORD` unset or empty falls back to `DF_PASSWORD`. Clearing these
-  variables does not disable bootstrap; changing them does not reset an existing
-  account password.
+- The owner supplies the initial Cypht login, not a mailbox password. A blank or
+  unset `AUTH_USERNAME` uses the Compose default. Set `AUTH_PASSWORD` or, if it
+  is blank or unset, `DF_PASSWORD`. Compose requires a nonempty value on every
+  deployment, including redeploys, because it cannot inspect the database.
+- The [startup script](https://github.com/cypht-org/cypht/blob/v2.15.0/scripts/setup_system.sh)
+  passes both login fields as unquoted shell arguments. Avoid whitespace and
+  glob characters (`*`, `?`, `[`). Startup skips an existing username without
+  resetting its password; a new username can create another account.
 
 The stock image's Nginx configuration is used. `DB_DATA_DIR` and
 `NGINX_CONFIG_PATH` are obsolete options, and the tracked `nginx.conf` is not mounted.
 
+## Self-hosted mail (optional)
+
+Since [v2.15.0](https://github.com/cypht-org/cypht/releases/tag/v2.15.0), Cypht
+blocks private and loopback addresses by default for new and saved IMAP, SMTP,
+JMAP, EWS and Sieve servers. Check DNS from the container's perspective: even a
+public hostname can resolve privately. [Every resolved address](https://github.com/cypht-org/cypht/blob/v2.15.0/modules/core/hm-server-target.php#L253-L323)
+must be allowed. Unresolved names and link-local addresses remain blocked.
+
+Leave `ALLOW_INTERNAL_SERVERS` unset or `false` for public servers. Only on a
+trusted single-user instance that needs private mail access, set it to `true` in
+Portainer's stack Environment. This relaxes SSRF protection for the whole instance,
+not just one mailbox. It does not configure DNS or routing.
+
+Separately, v2.15.0 verifies TLS certificates for IMAP, SMTP and autodiscovery,
+including saved accounts. Use a matching hostname and a certificate trusted by
+the container. The internal-server option does not bypass TLS checks. Leave
+**Accept an invalid certificate** off: it disables certificate and hostname
+verification for that server.
+
 ## Remote HTTPS
 
-Use the existing Nginx Proxy Manager on TrueNAS to terminate TLS:
+Terminate TLS at a trusted reverse proxy. Redirect HTTP to HTTPS and forward
+requests to the published `HTTP_PORT` over HTTP. Limit backend access to the proxy.
 
-1. Create a proxy host for `<chosen-hostname>` with a certificate valid for that
-   hostname, and enable **Force SSL**.
-2. Set the upstream scheme to **HTTP**, forward hostname/IP to
-   `<axolotl-LAN-address>`, and forward port to the published `HTTP_PORT`
-   (**58090** unless changed).
-3. From outside the LAN, use the intended private access path or existing approved
-   proxied ingress to open that hostname. Confirm HTTP redirects to HTTPS, the
-   browser trusts the certificate, and signing in and navigating Cypht work normally.
-
-HTTPS ends at the proxy; the stock Cypht backend remains HTTP. No custom Nginx
-file, cookie directives, HSTS configuration or bind-address change is required as
-part of this remote HTTPS setup. Keep origin checking enabled. This is guidance
-for a future deployment, not a live proxy or network change.
+- Preserve the browser-facing `Host`, `Origin` and `Referer`. Strip incoming
+  `X-Forwarded-Host` or overwrite it with the public host. Cypht prefers its first
+  value over `Host` for [origin checks](https://github.com/cypht-org/cypht/blob/v2.15.0/lib/module.php#L216-L320)
+  and cookie scope. A mismatch can end the session. Keep origin checks enabled.
+- With stock Nginx and an HTTP backend, `X-Forwarded-Proto` alone does not set
+  Cypht's [TLS flag](https://github.com/cypht-org/cypht/blob/v2.15.0/lib/request.php#L195-L201).
+  Verify that the proxy marks session cookies `Secure` and that login survives
+  navigation and reload over HTTPS. A healthy container does not test sign-in.
 
 ## Status and data safety
 
-The simplified recipe has not been verified end to end. Inspection found no Cypht
-container, listener on the default HTTP port or matching proxy host. Earlier tests
-used a different recipe with custom Nginx and a different MariaDB version; they do
-not establish remote HTTPS or login success for this recipe.
+On 2026-12-22, `cypht/cypht:latest` and `2.15.0` shared the same image digest.
+The [release example](https://github.com/cypht-org/cypht/blob/v2.15.0/docker/docker-compose.yaml)
+also pairs `mariadb:10` with the `mysql` driver. Both recipe tags can move.
+This combination has been checked statically, not tested end to end.
 
 Keep the DB volume when recreating the stack. Once accounts exist, retain encrypted
 off-host logical DB backups and the matching Cypht login secret versions needed to

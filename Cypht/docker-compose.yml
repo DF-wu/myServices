@@ -40,13 +40,14 @@ services:
       DB_USER: cypht
       DB_PASS: cypht
       AUTH_USERNAME: ${AUTH_USERNAME:-df}
-      AUTH_PASSWORD: ${AUTH_PASSWORD:-${DF_PASSWORD}}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-${DF_PASSWORD:?Set AUTH_PASSWORD or DF_PASSWORD}}
       ATTACHMENT_DIR: /var/lib/hm3/attachments
       ENABLE_REDIS: "false"
       ENABLE_MEMCACHED: "false"
       ENABLE_DEBUG: "false"
       XDEBUG_MODE: "off"
       DISABLE_ORIGIN_CHECK: "false"
+      ALLOW_INTERNAL_SERVERS: "${ALLOW_INTERNAL_SERVERS:-false}"
     volumes:
       - ${ATTACHMENT_DIR:-/mnt/appdata/Cypht/attachments}:/var/lib/hm3/attachments
     logging:
