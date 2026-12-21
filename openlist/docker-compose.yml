@@ -32,7 +32,7 @@ services:
       - "127.0.0.1:58110:6080"
     volumes:
       - type: bind
-        source: ${SINCLAIR_BRIDGE_SOURCE:-/mnt/appdata/openlist-sinclair/runtime/ee0fe252a3024a8ff75f8486616a5906b05c4526}
+        source: /opt/docker/openlist-bridge
         target: /opt/od-bridge
         read_only: true
         bind:
@@ -68,7 +68,7 @@ services:
       CDP_URL: http://127.0.0.1:9222
       OD_HOST: sinclaircc-my.sharepoint.com
       OD_SITE_PATH: /personal/gage_gil_sinclair_edu
-      OD_BRIDGE_REVISION: ee0fe252a3024a8ff75f8486616a5906b05c4526
+      OD_BRIDGE_REVISION: 5d000ee2d79ff7abaca59e4fb970f85558e2ded6
       OD_AUTO_LOGIN: "true"
       OD_CREDENTIALS_FILE: /var/lib/od-bridge/private/account.json
       OPENLIST_URL: http://openlist:5244
