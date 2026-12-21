@@ -3,12 +3,18 @@ services:
     image: crowdsecurity/crowdsec:latest
     restart: unless-stopped
     environment:
-      DISABLE_AGENT: "true"
+      COLLECTIONS: crowdsecurity/nginx-proxy-manager
       BOUNCER_KEY_mirror: ${CROWDSEC_MIRROR_KEY:?Set a dedicated random hex key}
     volumes:
       - type: bind
         source: /mnt/appdata/crowdsec/config
         target: /etc/crowdsec
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${CROWDSEC_NPM_LOG_DIR:?Set an absolute path to the NPM log directory}
+        target: /var/log/npm
+        read_only: true
         bind:
           create_host_path: false
       # SQLite needs local filesystem locking, not a network share.

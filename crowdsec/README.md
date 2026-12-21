@@ -2,7 +2,7 @@
 
 `crowdsec/docker-compose.yml` runs the [CrowdSec Local API](https://docs.crowdsec.net/docs/configuration/crowdsec_configuration/) and [Blocklist Mirror](https://docs.crowdsec.net/u/bouncers/blocklist-mirror/). A gateway pulls a plain-text list of active IP and range bans. A separate [UniFi bouncer](https://github.com/developingchet/cs-unifi-bouncer-pro) previews inbound IPv4 bans over the controller API. It does not depend on the gateway fetching the Mirror URL. No firewall writes are enabled.
 
-This is a **feed-only** stack. Local log acquisition is off. The server registers with the Central API for [community intelligence](https://docs.crowdsec.net/docs/central_api/community_blocklist/) with signal sharing off and additional subscriptions disabled. It needs outbound DNS and HTTPS. Community coverage depends on eligibility and available scenarios; an empty list is possible. Manual LAPI bans also appear. No reverse proxy, Docker socket or log mounts are required.
+Local detection runs in **simulation mode** on new Nginx Proxy Manager (NPM) access and error records. The server registers with the Central API for [community intelligence](https://docs.crowdsec.net/docs/central_api/community_blocklist/) with signal sharing off and additional subscriptions disabled. It needs outbound DNS and HTTPS. Community coverage depends on eligibility and available scenarios; an empty list is possible. Manual LAPI bans also appear. No Docker socket or changes to NPM are required.
 
 ## Deployment inputs
 
@@ -12,13 +12,18 @@ Use a Git-backed Portainer or Arcane stack only after deployment approval. Befor
 | --- | --- | --- |
 | [CrowdSec overrides](config/config.yaml.local) | `/mnt/appdata/crowdsec/config/config.yaml.local` | `/etc/crowdsec/config.yaml.local` |
 | [Mirror config](blocklist-mirror/crowdsec-blocklist-mirror.yaml) | `/mnt/appdata/crowdsec/blocklist-mirror/crowdsec-blocklist-mirror.yaml` | `/etc/crowdsec/bouncers/crowdsec-blocklist-mirror.yaml` (read-only) |
+| [NPM acquisition](config/acquis.d/npm.yaml) | `/mnt/appdata/crowdsec/config/acquis.d/npm.yaml` | `/etc/crowdsec/acquis.d/npm.yaml` |
+| [Global simulation](config/simulation.yaml.local) | `/mnt/appdata/crowdsec/config/simulation.yaml.local` | `/etc/crowdsec/simulation.yaml.local` |
 
-The CrowdSec image initializes the rest of `/etc/crowdsec` on first start. Do not replace `config.yaml` with the partial override. Check that **both** files exist: the directory mount alone does not enforce the presence of `config.yaml.local`, and omitting it can enable signal sharing. Leave `${API_KEY}` and `${FETCHER_IP}` literal in the Mirror file; Mirror expands them at runtime. A Git update does not copy files into appdata.
+The CrowdSec image initializes the rest of `/etc/crowdsec` on first start. Do not replace `config.yaml` with the partial override. Check that **all four** files exist: the directory mount alone does not enforce the presence of `config.yaml.local`, and omitting it can enable signal sharing. Leave `${API_KEY}` and `${FETCHER_IP}` literal in the Mirror file; Mirror expands them at runtime. A Git update does not copy files into appdata.
 
-Set these feed variables in the manager, not in Git:
+Stage the simulation override **before** starting the log agent. It puts all local scenarios in observation mode; it does not disable manual or Central API decisions. This is independent of the UniFi dry run. The [official NPM collection](https://github.com/crowdsecurity/hub/blob/master/collections/crowdsecurity/nginx-proxy-manager.md) tails active proxy-host logs only, not rotated archives. File and discovery polling support network shares. Query stripping trades some query-based detection for less sensitive data in events. It does not sanitize original logs, URL paths or arbitrary error text. Keep logs private and check the actual client address behind each CDN before enabling any remediation.
+
+Set these variables in the manager, not in Git:
 
 | Variable | Required value |
 | --- | --- |
+| `CROWDSEC_NPM_LOG_DIR` | Existing absolute path to the NPM logs directory, mounted read-only. Do not mount the entire NPM data tree. |
 | `CROWDSEC_MIRROR_KEY` | Dedicated random hex secret, generated once with `openssl rand -hex 32`. Keep it stable across redeploys. |
 | `CROWDSEC_BIND_IP` | Private IPv4 address assigned to the Docker host on the trusted management network. Never use a wildcard or public address. |
 | `CROWDSEC_FETCHER_IP` | Single IPv4 address of the actual gateway fetcher as seen by Mirror, without a CIDR suffix. Do not allow a shared proxy or NAT address. |
@@ -47,6 +52,8 @@ The preview polls the private LAPI every 30 seconds. It downloads optional feeds
 Keep `/mnt/appdata/crowdsec/config` writable by the CrowdSec image and restricted to administrators. It persists registration and credentials. `crowdsec-data` is a local Docker volume for `/var/lib/crowdsec/data`, including SQLite and bouncer registrations. Keep the same project name and host; do not put SQLite on network storage. Mirror is stateless.
 
 ## Verify after approval
+
+Check `cscli simulation status`, `cscli collections list` and `cscli metrics show acquisition` in the CrowdSec console. Expect global simulation enabled, the NPM collection installed and counters increasing as new requests arrive. Check proxy attribution and parsing errors; do not treat the presence of alerts as authorization to block. To roll back ingestion, restore the preceding feed-only Compose through the manager and keep the existing data volumes and settings.
 
 1. In the manager, check CrowdSec health and Mirror logs. In the CrowdSec console, check `cscli capi status`, `cscli bouncers list` (look for `mirror` polling), and `cscli decisions list -a`. Never paste secrets or raw decision lists into public reports.
 2. From the allowed fetcher, verify `http://<private-host-ip>:41412/security/blocklist?ipv4only` returns HTTP 200 and one IPv4 address or CIDR per line when populated. A different source should get 403 or be blocked upstream. Use the exact URL: Mirror supports query overrides. The 10-second poll is Mirror to LAPI, not the gateway refresh interval.

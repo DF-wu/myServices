@@ -1,0 +1,12 @@
+source: file
+filenames:
+  - /var/log/npm/proxy-host-*_access.log
+  - /var/log/npm/proxy-host-*_error.log
+poll_without_inotify: true
+discovery_poll_enable: true
+discovery_poll_interval: 1m
+# Remove query strings, including those in quoted referrers, before parsing.
+transform: >-
+  evt.Line.Raw contains '?' ? join(map(split(evt.Line.Raw, '"'), {split(#, '?')[0]}), '"') : evt.Line.Raw
+labels:
+  type: nginx-proxy-manager
