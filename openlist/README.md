@@ -40,11 +40,11 @@ Chromium 僅用於正常登入與定期提供 Cookie 快照，記憶體快取預
 
 目前查核的 OpenList v4.2.9 WebDav client 沒有固定 30 秒上傳限制，但 TrueNAS 的 rclone v1.70.2 預設 `--timeout 5m` 仍會限制 I/O 閒置及送完 body 後等待回應。可在 Cloud Sync 額外 rclone 參數加入 `--timeout 1h --contimeout 1m`，保留原有其他參數，與上述 profile 配合；一小時是無進度／等候回應期限，不是整個備份期限。這個 TrueNAS 設定沒有被自動修改，bridge 更新也不會替它調整。來源：[rclone 預設](https://github.com/rclone/rclone/blob/v1.70.2/fs/config.go)、[HTTP 回應期限](https://github.com/rclone/rclone/blob/v1.70.2/fs/fshttp/http.go)、[OpenList client](https://github.com/OpenListTeam/OpenList/blob/v4.2.9/pkg/gowebdav/client.go)。
 
-bridge 原始碼來自私有的 `DF-wu/od-openlist-bridge`。本 recipe 指定版本為 `ee0fe252a3024a8ff75f8486616a5906b05c4526`，已預先放在主機 `/mnt/appdata/openlist-sinclair/runtime/ee0fe252a3024a8ff75f8486616a5906b05c4526`，以唯讀 bind mount 載入，不把私有原始碼或 GitHub token 放入此公開 repo。`SINCLAIR_BRIDGE_SOURCE` 可在 Portainer 指向另一個已備妥的版本目錄；同時更新 `OD_BRIDGE_REVISION`，啟動時會核對版本。bind 設定禁止自動建立空的原始碼目錄，路徑有誤時會明確失敗。
+### Bridge deployment
 
-更新 bridge 的流程是：在私有 repo 修復、驗證並提交，以 `bash deploy/stage-runtime.sh <新的主機版本目錄>` 備妥原始碼，再更新本 recipe 的來源路徑交由 Portainer 更新。全程不需要 `docker build`。不會在容器內保存 GitHub 認證或於每次重啟拉取未固定的程式碼。
+The operator retrieves only the required runtime files from a reviewed private Git commit into `/opt/docker/openlist-bridge` and writes the full commit ID to `REVISION` last. Keep Git metadata, cookies, and credentials outside the source mount. Compose mounts the checkout read-only at `/opt/od-bridge` and will not create a missing directory.
 
-2026-10-30 查核此主機 Portainer 的 openlist stack 記錄時，`GitConfig` 與 `AutoUpdate` 均為空。Portainer 內建 Git 輪詢不會因此次 Git push 自動啟動；若另有外部同步流程，依該流程為準。需透過使用者既有的 Portainer 流程套用本 recipe；本次沒有變更 Portainer 設定或呼叫部署。
+Set `OD_BRIDGE_REVISION` in Compose to the same commit ID and deploy through Portainer's Git workflow. The bridge refuses to start if `REVISION` is missing or does not match.
 
 ## 持久化與權限
 
@@ -87,4 +87,4 @@ CDP 9222 只監聽容器內 loopback；WebDAV 8110 僅在 Docker 內網提供，
 
 部署前會以隔離環境驗證 WebDAV、串流、權限、錯誤路徑與啟動腳本；真正的學校登入、文件庫列目錄及 OpenList 全鏈路仍要在 Portainer 部署後確認。原有 `/Sinclair_OD` 的完整設定備份只存放在本機 `state/private/openlist-storage-before.json`。
 
-若需要回復舊版，將 recipe 指回先前已備妥的 runtime 目錄，交由 Portainer 依既有更新流程處理。不要刪除或取代 `/mnt/appdata/openlist`。
+To roll back, restore the previous reviewed runtime files and `REVISION` in the same checkout, restore the matching `OD_BRIDGE_REVISION`, and redeploy through Portainer. Leave persistent state untouched.
