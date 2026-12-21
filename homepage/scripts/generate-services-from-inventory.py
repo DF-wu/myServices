@@ -13,7 +13,7 @@ REPORT = ROOT / 'docs/16-stage2-service-catalog-report.md'
 GROUP_RULES = [
     ('Network & Ingress', ['nginx', 'proxy', 'cloudflare', 'cloudflared', 'adguard', 'tailscale', 'vproxy', 'gluetun', 'flaresolverr']),
     ('Observability', ['netdata', 'uptime', 'status', 'goaccess', 'speedtest', 'grafana', 'prometheus']),
-    ('AI & LLM', ['chat', 'open-webui', 'llm', 'api', 'claude', 'metamcp', 'sub2api', 'pplx', 'duck', 'deep', 'research', 'n8n', 'hf2api', 'qwen', 'vits', 'tgbot', 'telegram', 'sillytavern', 'canvas', 'conversion', 'ccr', 'crs']),
+    ('AI & LLM', ['chat', 'open-webui', 'llm', 'api', 'claude', 'metamcp', 'sub2api', 'pplx', 'duck', 'deep', 'research', 'n8n', 'hf2api', 'qwen', 'vits', 'tgbot', 'telegram', 'sillytavern', 'canvas', 'conversion', 'crs']),
     ('Media', ['jellyfin', 'jellyseerr', 'theater', 'anime', 'ani', 'manga', 'suwayomi', 'moontv', 'luna', 'autobangumi', 'jackett', 'danmu']),
     ('Downloads & Network', ['qbittorrent', 'qbit', 'bt', 'aria2', 'download']),
     ('Photos & Files', ['nextcloud', 'immich', 'photo', 'photoprism', 'alist', 'rclone', 'easyimage', 'nas']),
