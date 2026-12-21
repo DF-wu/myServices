@@ -310,15 +310,6 @@
         server: local-docker
         container: "chatstack-unified-redis"
         showStats: true
-    - ClaudeCodeRouter:
-        id: ai-llm-claudecoderouter
-        icon: mdi-docker
-        href: "https://ccr.dfder.tw"
-        description: "Docker: chatstack/claude-code-router (yunxinc/ccr:latest)"
-        siteMonitor: "https://ccr.dfder.tw"
-        server: local-docker
-        container: "ClaudeCodeRouter"
-        showStats: true
     - danmu-api:
         id: ai-llm-danmu-api
         icon: mdi-docker
