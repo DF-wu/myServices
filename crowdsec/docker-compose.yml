@@ -39,5 +39,52 @@ services:
     ports:
       - "${CROWDSEC_BIND_IP:?Set a private host IPv4 address}:41412:41412/tcp"
 
+  unifi-bouncer:
+    image: developingchet/cs-unifi-bouncer-pro:latest
+    restart: unless-stopped
+    depends_on:
+      crowdsec:
+        condition: service_healthy
+    stop_grace_period: 40s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=10m,noexec,nosuid
+    extra_hosts:
+      - "${CROWDSEC_UNIFI_HOST:?Set the console certificate hostname}=${CROWDSEC_UNIFI_IP:?Set the console IPv4 address}"
+    environment:
+      # Preview only. Never inherit a live-write default from the image or stack.
+      DRY_RUN: "true"
+      UNIFI_URL: https://${CROWDSEC_UNIFI_HOST:?Set the console certificate hostname}
+      UNIFI_API_KEY: ${CROWDSEC_UNIFI_API_KEY:?Set the dedicated UniFi integration key}
+      UNIFI_VERIFY_TLS: "true"
+      UNIFI_CA_CERT: /certs/unifi.pem
+      UNIFI_SITES: default
+      UNIFI_SITES_AUTO: "false"
+      FIREWALL_MODE: zone
+      ZONE_PAIRS: External->Internal
+      FIREWALL_CONNECTION_STATES: NEW,INVALID
+      FIREWALL_ENABLE_IPV6: "false"
+      FIREWALL_LOG_DROPS: "true"
+      CROWDSEC_LAPI_URL: http://crowdsec:8080
+      CROWDSEC_LAPI_ALLOW_HTTP: "true"
+      CROWDSEC_LAPI_KEY: ${CROWDSEC_UNIFI_LAPI_KEY:?Register a separate LAPI bouncer}
+      CROWDSEC_POLL_INTERVAL: 30s
+      BLOCK_DECISION_TYPES: ban
+      BLOCK_WHITELIST: ${CROWDSEC_UNIFI_WHITELIST:-}
+      BLOCKLIST_URLS: ${CROWDSEC_UNIFI_FEEDS:-}
+      BLOCKLIST_REFRESH_INTERVAL: 24h
+      METRICS_ENABLED: "false"
+    volumes:
+      - type: bind
+        source: /mnt/appdata/crowdsec/unifi-bouncer/certs/unifi.pem
+        target: /certs/unifi.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - unifi-data:/data
+
 volumes:
   crowdsec-data:
+  unifi-data:

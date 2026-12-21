@@ -1,6 +1,6 @@
 # CrowdSec gateway feed
 
-`crowdsec/docker-compose.yml` runs the [CrowdSec Local API](https://docs.crowdsec.net/docs/configuration/crowdsec_configuration/) and [Blocklist Mirror](https://docs.crowdsec.net/u/bouncers/blocklist-mirror/). A gateway pulls a plain-text list of active IP and range bans. Neither container logs in to the gateway or creates firewall rules.
+`crowdsec/docker-compose.yml` runs the [CrowdSec Local API](https://docs.crowdsec.net/docs/configuration/crowdsec_configuration/) and [Blocklist Mirror](https://docs.crowdsec.net/u/bouncers/blocklist-mirror/). A gateway pulls a plain-text list of active IP and range bans. A separate [UniFi bouncer](https://github.com/developingchet/cs-unifi-bouncer-pro) previews inbound IPv4 bans over the controller API. It does not depend on the gateway fetching the Mirror URL. No firewall writes are enabled.
 
 This is a **feed-only** stack. Local log acquisition is off. The server registers with the Central API for [community intelligence](https://docs.crowdsec.net/docs/central_api/community_blocklist/) with signal sharing off and additional subscriptions disabled. It needs outbound DNS and HTTPS. Community coverage depends on eligibility and available scenarios; an empty list is possible. Manual LAPI bans also appear. No reverse proxy, Docker socket or log mounts are required.
 
@@ -15,7 +15,7 @@ Use a Git-backed Portainer or Arcane stack only after deployment approval. Befor
 
 The CrowdSec image initializes the rest of `/etc/crowdsec` on first start. Do not replace `config.yaml` with the partial override. Check that **both** files exist: the directory mount alone does not enforce the presence of `config.yaml.local`, and omitting it can enable signal sharing. Leave `${API_KEY}` and `${FETCHER_IP}` literal in the Mirror file; Mirror expands them at runtime. A Git update does not copy files into appdata.
 
-Set all three variables in the manager, not in Git:
+Set these feed variables in the manager, not in Git:
 
 | Variable | Required value |
 | --- | --- |
@@ -24,6 +24,23 @@ Set all three variables in the manager, not in Git:
 | `CROWDSEC_FETCHER_IP` | Single IPv4 address of the actual gateway fetcher as seen by Mirror, without a CIDR suffix. Do not allow a shared proxy or NAT address. |
 
 Only Mirror publishes TCP 41412. The endpoint is **HTTP**, not encrypted. Restrict the path to a trusted private network and limit ingress to the fetcher. Do not port-forward it. LAPI and metrics have no published ports. Use `docker compose -f crowdsec/docker-compose.yml config -q` with dummy inputs for static validation; rendered configuration contains secrets.
+
+## UniFi preview
+
+The [bouncer configuration](https://github.com/developingchet/cs-unifi-bouncer-pro/blob/v2.5.0/docs/CONFIGURATION.md) uses environment variables. Before syncing, stage a verified public CA or trusted console certificate at `/mnt/appdata/crowdsec/unifi-bouncer/certs/unifi.pem`. The non-root process must be able to read it. Do not mount a private key. Verify the hostname and trust chain again after certificate rotation.
+
+| Additional manager variable | Value |
+| --- | --- |
+| `CROWDSEC_UNIFI_HOST` | Bare DNS name matching the console certificate, without scheme or port. |
+| `CROWDSEC_UNIFI_IP` | Console IPv4 address for the container-local hostname mapping. |
+| `CROWDSEC_UNIFI_API_KEY` | Dedicated UniFi Network integration key with the least access needed to read the default site, lists, zones and policies. |
+| `CROWDSEC_UNIFI_LAPI_KEY` | A separate key from `cscli bouncers add unifi` in the CrowdSec console. Store the one-time output privately. Do not reuse the Mirror key. |
+| `CROWDSEC_UNIFI_WHITELIST` | Optional comma-separated protected addresses or CIDRs. Check WAN, management and CDN ranges before considering enforcement. |
+| `CROWDSEC_UNIFI_FEEDS` | Optional comma-separated HTTPS URLs for plain-text IP/CIDR lists, e.g. [Spamhaus DROP](https://www.spamhaus.org/blocklists/do-not-route-or-peer/). Review provider terms and range coverage. |
+
+The preview polls the private LAPI every 30 seconds. It downloads optional feeds directly every 24 hours and logs the proposed import count. Those feeds do **not** populate CrowdSec decisions or Mirror. No bouncer ports are published. The image supplies its own health check; keep `unifi-data` local for the bbolt state, separate from CrowdSec SQLite.
+
+`DRY_RUN` is hard-coded to `true`. Verify the effective value, certificate validation, `External->Internal` on the `default` site, successful LAPI polls and unchanged controller objects. This does not prove write access or packet filtering. Live mode would own both lists and policies, including cleanup. Never reuse manual object names or descriptions. Enabling writes requires a separate review of ownership, exclusions, rule order and rollback. Stopping a live writer alone does not remove its rules.
 
 ## Storage
 
@@ -38,4 +55,4 @@ Keep `/mnt/appdata/crowdsec/config` writable by the CrowdSec image and restricte
 
 ## Recovery
 
-Detach or disable the consuming policy before withdrawing the feed: a gateway may cache old entries. Back up and restore the config and data volume together with the stack stopped through its manager. Revert the Git revision and matching manager inputs as needed. The image registers a new bouncer name only once; changing the environment alone does not rotate its stored key. For planned rotation, stop Mirror, revoke only `mirror` with `cscli bouncers delete mirror`, update the shared secret and redeploy both services through the manager. Verify fresh polls before reattaching a policy. Never delete volumes to fix authentication.
+Detach or disable the consuming policy before withdrawing the feed: a gateway may cache old entries. Back up and restore the config and both data volumes together with the stack stopped through its manager. Revert the Git revision and matching manager inputs as needed. The image registers a new bouncer name only once; changing the environment alone does not rotate its stored key. For planned rotation, stop Mirror, revoke only `mirror` with `cscli bouncers delete mirror`, update the shared secret and redeploy both services through the manager. Verify fresh polls before reattaching a policy. Never delete volumes to fix authentication.
