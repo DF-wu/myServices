@@ -23,6 +23,9 @@ services:
     restart: unless-stopped
     init: true
     shm_size: 1gb
+    # Start with a clean /tmp so stale Xvfb locks and sockets cannot block startup.
+    tmpfs:
+      - /tmp:mode=1777,size=1g,exec
     stop_grace_period: 30s
     command: ["bash", "/opt/od-bridge/deploy/start.sh"]
     ports:
