@@ -21,9 +21,21 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  valkey:
+    image: valkey/valkey:latest
+    restart: unless-stopped
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    networks: [cache]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   cypht:
     image: cypht/cypht:latest
     restart: unless-stopped
+    networks: [default, cache]
     depends_on:
       db:
         condition: service_healthy
@@ -42,7 +54,10 @@ services:
       AUTH_USERNAME: ${AUTH_USERNAME:-df}
       AUTH_PASSWORD: ${AUTH_PASSWORD:-${DF_PASSWORD:?Set AUTH_PASSWORD or DF_PASSWORD}}
       ATTACHMENT_DIR: /var/lib/hm3/attachments
-      ENABLE_REDIS: "false"
+      ENABLE_REDIS: "true"
+      REDIS_SERVER: valkey
+      REDIS_PORT: "6379"
+      REDIS_SOCKET: ""
       ENABLE_MEMCACHED: "false"
       ENABLE_DEBUG: "false"
       XDEBUG_MODE: "off"
@@ -55,6 +70,11 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+networks:
+  cache:
+    internal: true
+
 volumes:
   cypht-db:
     driver: local

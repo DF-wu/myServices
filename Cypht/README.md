@@ -32,6 +32,20 @@ variable checklist and keep actual values private.
 The stock image's Nginx configuration is used. `DB_DATA_DIR` and
 `NGINX_CONFIG_PATH` are obsolete options, and the tracked `nginx.conf` is not mounted.
 
+## Valkey cache
+
+Cypht uses `valkey/valkey:latest` for disposable IMAP and feed cache entries.
+Authentication, settings and sessions stay in MariaDB. Cypht's [Redis client](https://github.com/cypht-org/cypht/blob/v2.15.0/lib/cache.php#L230-L265)
+prefers a Unix socket, so `REDIS_SOCKET` is explicitly empty to use `valkey` on
+TCP port `6379`. Only Cypht and Valkey share the internal cache network. The
+cache has no password or published port; keep it private.
+
+Snapshots and append-only logging are off. Valkey evicts least recently used
+keys at a `128mb` memory target, not a hard limit on container memory. A restart
+clears the cache. Cypht does not wait for Valkey: if the initial connection
+fails, it [continues without caching](https://github.com/cypht-org/cypht/blob/v2.15.0/lib/cache.php#L418-L463).
+Cold or unavailable caches can increase requests to mail and feed servers.
+
 ## Self-hosted mail (optional)
 
 Since [v2.15.0](https://github.com/cypht-org/cypht/releases/tag/v2.15.0), Cypht
@@ -69,7 +83,7 @@ requests to the published `HTTP_PORT` over HTTP. Limit backend access to the pro
 
 On 2026-12-22, `cypht/cypht:latest` and `2.15.0` shared the same image digest.
 The [release example](https://github.com/cypht-org/cypht/blob/v2.15.0/docker/docker-compose.yaml)
-also pairs `mariadb:10` with the `mysql` driver. Both recipe tags can move.
+also pairs `mariadb:10` with the `mysql` driver. All three image tags can move.
 This combination has been checked statically, not tested end to end.
 
 Keep the DB volume when recreating the stack. Once accounts exist, retain encrypted
