@@ -7,7 +7,7 @@
 ---
 services:
   immich-aio:
-    image: ghcr.io/imagegenius/immich:cuda
+    image: ghcr.io/imagegenius/immich:4.0.1-cuda
     container_name: immich-aio
     restart: unless-stopped
     environment:
@@ -27,6 +27,7 @@ services:
       - MACHINE_LEARNING_PORT=3003 #optional
       - MACHINE_LEARNING_WORKER_TIMEOUT=120 #optional
     volumes:
+      - /mnt/appdata/immich-aio/cache:/cache
       - /mnt/appdata/immich-aio/config:/config
 
       # In case of potential data safty issue, I have to seperate the library, aka the photos, to zfs hdd array.
@@ -54,8 +55,10 @@ services:
     ports:
       - 38080:8080
     depends_on:
-      - immich-aio-redis
-      - immich-aio-postgres14
+      immich-aio-redis:
+        condition: service_started
+      immich-aio-postgres14:
+        condition: service_healthy
     deploy:
       resources:
         reservations:
@@ -69,22 +72,28 @@ services:
   # Redis:
   immich-aio-redis:
     restart: unless-stopped
-    image: redis
+    image: redis:8.10.3
+    user: "3000:3000"
+    volumes:
+      - /mnt/appdata/immich-aio/redis:/data
     ports:
       - 6379:6379
     container_name: immich-aio-redis
   # PostgreSQL 14:
+  # Keep the legacy service name for database hostname compatibility.
   immich-aio-postgres14:
     restart: unless-stopped
-    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade
     shm_size: 128mb
     ports:
       - 5432:5432
     container_name: immich-aio-postgres14
     user: 3000:100
     environment:
+      # NFS exception: bypass the image's filesystem safety check.
+      IGNORE_DATABASE_FSTYPE: "true"
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: immich
     volumes:
-      - /mnt/appdata/immich-aio/postgres:/var/lib/postgresql/data
+      - /mnt/appdata/immich-aio/postgres:/var/lib/postgresql
