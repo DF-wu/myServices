@@ -124,4 +124,4 @@ When workflow fails:
 
 ## License
 
-MIT
+[MITNC-1.1](LICENSE) (MIT + No Capture; source-available, not OSI open source)
