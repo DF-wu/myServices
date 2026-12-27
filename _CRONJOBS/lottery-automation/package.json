@@ -13,7 +13,7 @@
     "playwright"
   ],
   "author": "",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
     "playwright": "^1.40.0",
     "axios": "^1.6.0"
