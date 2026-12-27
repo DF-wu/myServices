@@ -6,20 +6,19 @@ migration. Mail stays on the configured providers; Cypht is not a mail server.
 
 ## Before deployment
 
-Deploy from Git through Portainer using `Cypht/docker-compose.yml`; supply stack
-variables in Portainer's Environment editor. A local `.env` or shell environment
-is not automatically passed to Portainer. Use [`.env.example`](.env.example) as the
-variable checklist and keep actual values private.
+Deploy from Git using `Cypht/docker-compose.yml`. For Arcane GitOps, supply your
+own `AUTH_PASSWORD` in the project environment. For Portainer, use the stack
+Environment editor. Use [`.env.example`](.env.example) as a checklist and keep
+actual values out of Git.
 
 - MariaDB stores data in the project-scoped local `cypht-db` volume at
   `/var/lib/mysql`. Its port is not published. The DB credentials are literal
   Compose settings; `DB_PASSWORD` and `DB_ROOT_PASSWORD` are not wired overrides.
 - Cypht publishes HTTP port 80 on host `HTTP_PORT`, default **58090**, using the
   normal host bind. There is no `BIND_IP` option in this recipe.
-- The current Compose file includes an attachment staging bind to
-  `/var/lib/hm3/attachments`. `ATTACHMENT_DIR` selects its host source; unset or
-  empty uses the existing Compose path fallback and does not remove the bind.
-  Ensure that dedicated directory permits the image's ownership changes and writes.
+- Cypht stages attachments in the project-scoped local `cypht-attachments` volume
+  at `/var/lib/hm3/attachments`. The entrypoint sets ownership to `www-data` at
+  startup. Docker does not copy files from a previous bind mount into this volume.
 - The owner supplies the initial Cypht login, not a mailbox password. A blank or
   unset `AUTH_USERNAME` uses the Compose default. Set `AUTH_PASSWORD` or, if it
   is blank or unset, `DF_PASSWORD`. Compose requires a nonempty value on every
@@ -56,7 +55,7 @@ must be allowed. Unresolved names and link-local addresses remain blocked.
 
 Leave `ALLOW_INTERNAL_SERVERS` unset or `false` for public servers. Only on a
 trusted single-user instance that needs private mail access, set it to `true` in
-Portainer's stack Environment. This relaxes SSRF protection for the whole instance,
+the deployment manager. This relaxes SSRF protection for the whole instance,
 not just one mailbox. It does not configure DNS or routing.
 
 Separately, v2.15.0 verifies TLS certificates for IMAP, SMTP and autodiscovery,

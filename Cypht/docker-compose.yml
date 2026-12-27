@@ -64,7 +64,7 @@ services:
       DISABLE_ORIGIN_CHECK: "false"
       ALLOW_INTERNAL_SERVERS: "${ALLOW_INTERNAL_SERVERS:-false}"
     volumes:
-      - ${ATTACHMENT_DIR:-/mnt/appdata/Cypht/attachments}:/var/lib/hm3/attachments
+      - cypht-attachments:/var/lib/hm3/attachments
     logging:
       driver: json-file
       options:
@@ -77,4 +77,6 @@ networks:
 
 volumes:
   cypht-db:
+    driver: local
+  cypht-attachments:
     driver: local
