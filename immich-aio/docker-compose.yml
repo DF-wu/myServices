@@ -7,7 +7,7 @@
 ---
 services:
   immich-aio:
-    image: ghcr.io/imagegenius/immich:4.0.1-cuda
+    image: ghcr.io/imagegenius/immich:4-cuda
     container_name: immich-aio
     restart: unless-stopped
     environment:
