@@ -232,6 +232,32 @@ standard_scenario() {
 
 # ─── Pulling ─────────────────────────────────────────────────────────────────
 
+@test "the default 32 workers drain a larger queue exactly once" {
+  compose_file batch/compose.yaml
+  for i in {1..35}; do
+    container "app-$i|app:$i|sha256:id-$i|batch|app-$i|$ROOT/batch|$ROOT/batch/compose.yaml"
+    local_image "app|$i|sha256:digest-$i|sha256:id-$i"
+    tag "app:$i" "sha256:id-$i"
+  done
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ $output == *"Pulling 35 image(s), up to 32 at a time."* ]]
+  [[ $output == *"0 updated, 35 unchanged, 0 failed"* ]]
+  [ "$(grep -c '^pull ' "$FAKE_DOCKER_DIR/calls")" -eq 35 ]
+  [ "$(grep '^pull ' "$FAKE_DOCKER_DIR/calls" | sort -u | wc -l)" -eq 35 ]
+}
+
+@test "PULL_IMAGE_JOBS overrides the default and --jobs takes precedence" {
+  standard_scenario
+  export PULL_IMAGE_JOBS=1
+  run "$SCRIPT"
+  [ "$status" -eq 0 ]
+  [[ $output == *"up to 1 at a time."* ]]
+  run "$SCRIPT" --jobs 2
+  [ "$status" -eq 0 ]
+  [[ $output == *"up to 2 at a time."* ]]
+}
+
 @test "pulls each image once and tells updated from unchanged" {
   standard_scenario
   pulls nginx:latest new:sha256:nginx-2

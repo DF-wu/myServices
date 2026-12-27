@@ -31,7 +31,7 @@ fi
 
 # ─── Constants ───────────────────────────────────────────────────────────────
 
-readonly VERSION='2.0.0'
+readonly VERSION='3.0.0'
 readonly PROG='pull-image.sh'
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 3
 readonly SCRIPT_DIR
@@ -47,7 +47,7 @@ readonly EXIT_OK=0 EXIT_FAILED=1 EXIT_USAGE=2 EXIT_ENV=3 EXIT_INTERRUPTED=130
 # ─── Options (flags override the PULL_IMAGE_* environment defaults) ──────────
 
 OPT_ROOT=${PULL_IMAGE_ROOT:-$SCRIPT_DIR}
-OPT_JOBS=${PULL_IMAGE_JOBS:-16}
+OPT_JOBS=${PULL_IMAGE_JOBS:-32}
 OPT_RETRIES=${PULL_IMAGE_RETRIES:-2}
 OPT_TIMEOUT=${PULL_IMAGE_TIMEOUT:-1800}
 OPT_MIN_FREE_GB=${PULL_IMAGE_MIN_FREE_GB:-5}
@@ -140,7 +140,8 @@ Choosing images:
   -r, --root DIR           directory holding the Compose definitions
 
 Pulling:
-  -j, --jobs N             parallel pulls, 1-64 (default: $OPT_JOBS)
+  -j, --jobs N             parallel image pulls, 1-64 (default: $OPT_JOBS)
+                           Docker controls layer downloads separately.
       --retries N          retries after a transient failure (default: $OPT_RETRIES)
       --timeout SECONDS    limit per attempt, 0 for none (default: $OPT_TIMEOUT)
       --log-dir DIR        keep per-image logs under DIR (default: a temporary
