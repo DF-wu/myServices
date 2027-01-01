@@ -888,6 +888,8 @@ services:
       - LILAC_NATIVE_LOCAL_USERNAME=${LILAC_NATIVE_LOCAL_USERNAME}
       - LILAC_NATIVE_LOCAL_PASSWORD_HASH=${LILAC_NATIVE_LOCAL_PASSWORD_HASH}
       - LILAC_NATIVE_SESSION_SECRET=${LILAC_NATIVE_SESSION_SECRET}
+      - CLERK_PUBLISHABLE_KEY=${CATALINA_CLERK_PUBLISHABLE_KEY:-}
+      - CLERK_SECRET_KEY=${CATALINA_CLERK_SECRET_KEY:-}
       # Currently overridden by the later generic duplicate. See lilac/discord-mirror.md.
       # Correct the mapping by removing the later duplicate and retaining this unset-only fallback.
       - LILAC_NATIVE_DISCORD_WEBHOOK_URL=${LILAC_CATALINA_NATIVE_DISCORD_WEBHOOK_URL-${LILAC_NATIVE_DISCORD_WEBHOOK_URL:-}}
